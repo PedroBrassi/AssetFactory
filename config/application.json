@@ -1,4 +1,15 @@
 {
+  "preparation": {
+    "auto_after_import": true,
+    "canvas_width": 1536,
+    "canvas_height": 1536,
+    "height_ratio": 0.86,
+    "baseline_ratio": 0.92,
+    "width_ratio": 0.88,
+    "accessory_ratio": 0.82,
+    "preserve_uniform_details": true,
+    "apply_enhancement": false
+  },
   "application": {
     "python": null
   },

@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULTS = {
+    "preparation": {"auto_after_import": True, "canvas_width": 1536, "canvas_height": 1536,
+                    "height_ratio": 0.86, "baseline_ratio": 0.92, "width_ratio": 0.88,
+                    "accessory_ratio": 0.82, "preserve_uniform_details": True, "apply_enhancement": False},
     "application": {"python": None},
     "comfyui": {"root": "tools/ComfyUI", "app_dir": None, "python": None,
                 "host": "127.0.0.1", "port": 8188, "low_vram": True},
@@ -106,6 +109,14 @@ def _validate(data):
                 valid = isinstance(value, str)
             if not valid:
                 raise ConfigurationError(f"Valor inválido para {section}.{key}")
+    prep = data["preparation"]
+    for key in ("canvas_width", "canvas_height"):
+        if not 64 <= prep[key] <= 8192:
+            raise ConfigurationError(f"preparation.{key} deve estar entre 64 e 8192")
+    if not 0 < prep["height_ratio"] < prep["baseline_ratio"] < 1:
+        raise ConfigurationError("Altura e linha dos pés de preparação inválidas")
+    if not 0 < prep["width_ratio"] < 1 or not 0 < prep["accessory_ratio"] < 1:
+        raise ConfigurationError("Margens de preparação inválidas")
     for name in ("comfyui", "hunyuan"):
         if not re.fullmatch(r"[a-zA-Z0-9_.:\-]+", data[name]["host"]):
             raise ConfigurationError(f"Host inválido: {name}.host")

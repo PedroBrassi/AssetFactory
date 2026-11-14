@@ -498,6 +498,7 @@ class MainWindow(QMainWindow):
             self.reconstruction_page._generation_running()
             or self.optimization_page._is_running()
             or self.reference_import_page.is_busy()
+            or self.normalization_page.is_busy()
         ):
             QMessageBox.warning(
                 self,
@@ -594,6 +595,8 @@ class MainWindow(QMainWindow):
     def _on_imported_references(self, name):
         self.refresh_assets(select_name=name)
         self.navigation.setCurrentRow(self.pages.indexOf(self.normalization_page))
+        if self.normalization_page.asset_name == name:
+            self.normalization_page.start_automatic_preparation()
 
     def _on_optimization_event(self, status, data):
         """
@@ -945,6 +948,9 @@ class MainWindow(QMainWindow):
 
     def _on_preparation_event(self, name, status, data):
         try:
+            from services.preparation_review import protected_asset
+            if protected_asset(self.pipeline_manager, name):
+                return
             files = None
 
             if status in (
@@ -1001,6 +1007,7 @@ class MainWindow(QMainWindow):
             )
             return
 
+        self.refresh_assets(select_name=name)
         page.name_input.setText(name)
 
         # O Hunyuan usa uma imagem principal obrigatória.
