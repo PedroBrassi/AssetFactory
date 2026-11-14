@@ -22,6 +22,7 @@ from services.turnaround_session import (
     default_prompt,
 )
 from ui.workers.turnaround_worker import TurnaroundWorker
+from services.reference_import import ReferenceImportService, imported_sources
 from ui.theme import action
 from ui.widgets.page_layout import AdaptiveRow, scrollable_layout
 
@@ -167,6 +168,18 @@ class PerspectivesPage(QWidget):
         }
 
     def refresh(self):
+        if self.asset_name and ReferenceImportService().manifest_path(self.asset_name).is_file():
+            try:
+                files = imported_sources(self.asset_name)
+                self.status.setText("Vistas importadas e aprovadas: " + ", ".join(files) + ". Continue em Preparar imagens.")
+            except (ValueError, OSError) as error:
+                self.status.setText(str(error))
+            for button in (self.start_button, self.generate_button, self.approve_button):
+                button.setEnabled(False)
+            self.preview_pixmap = None
+            self.preview.setText("Este ativo usa recortes da prancha importada. Revise-os em Importar referência.")
+            return
+
         if not self.asset_name:
             self.status.setText(
                 "Selecione um ativo."

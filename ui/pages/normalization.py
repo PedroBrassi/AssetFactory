@@ -21,6 +21,7 @@ from services.turnaround_session import TurnaroundSession
 from ui.workers.preparation_worker import PreparationWorker
 from ui.theme import action
 from ui.widgets.page_layout import AdaptiveRow, scrollable_layout
+from services.reference_import import imported_sources
 
 
 class NormalizationPage(QWidget):
@@ -156,6 +157,10 @@ class NormalizationPage(QWidget):
     def _collect_sources(self):
         if not self.asset_name:
             raise ValueError("Selecione um ativo.")
+
+        imported = imported_sources(self.asset_name)
+        if imported is not None:
+            return imported
 
         folder = (
             ROOT / "output"

@@ -35,6 +35,20 @@ Gerar imagem (SDXL / ComfyUI)
 
 Use nomes com letras ASCII, números, hífen e sublinhado, sem espaços ou acentos. Referências aprovadas e sessões existentes têm proteções contra sobrescrita na UI. Uma nova reconstrução usa os mesmos nomes de saída do ativo e a UI solicita confirmação quando já existem resultados; use outro nome para preservar uma reconstrução anterior.
 
+## Entrada por prancha de referência
+
+Abra **Importar referência** na barra lateral (**Ctrl+9**) ou pelo botão **Importar prancha** na visão geral. Essa entrada aproveita imagens existentes e não exige gerar uma referência com SDXL.
+
+1. Escolha um JPEG, PNG ou WebP e informe um nome novo de ativo. A leitura e a sugestão de recortes ocorrem em segundo plano, sem iniciar servidores.
+2. Confira as regiões numeradas sobre a prancha. Clique em uma região ou selecione a linha na tabela. Ajuste suas bordas pelos campos em pixels ou ative **Redesenhar recorte selecionado** e arraste sobre a imagem. É possível adicionar e remover regiões.
+3. Atribua **Frente**, **Costas**, **Lateral esquerda/direita**, **Acessório / arma** ou **Ignorar**. As propostas são geométricas, baseadas nos espaços e no fundo; não há identificação semântica de poses nesta primeira etapa. Em uma fileira com quatro regiões, a ordem frente/lateral esquerda/costas/acessório é apenas uma sugestão que precisa de confirmação. Pranchas com ataques, efeitos ou múltiplas linhas exigem classificação manual.
+4. Use **Salvar para revisar depois**. O programa cria `output/<ativo>/reference_import/`, com uma cópia idêntica à original, SHA-256, propostas PNG e `import.json`. Um ativo existente não é sobrescrito. Para retomar, selecione o ativo no topo e abra Importar referência. Alterações de rascunho podem ser salvas novamente.
+5. Após revisar, clique em **Aprovar recortes e continuar**. É necessário confirmar frente, costas e pelo menos uma lateral, sem duplicar as funções das vistas. Os recortes aprovados ficam em `reference_import/approved/`; apenas as vistas do personagem entram na página Preparar imagens. Armas/acessórios permanecem separados no manifesto e ainda não iniciam uma reconstrução própria.
+
+A imagem de origem não é modificada. A importação não remove fundo, textos ou efeitos automaticamente: mantenha esses elementos fora dos recortes do personagem. A remoção de fundo continua na preparação existente. Aprovar os recortes abre essa etapa, sem executar preparação ou reconstrução automaticamente. Uma importação aprovada fica protegida contra edição; use outro ativo para uma alternativa.
+
+Esta é a primeira entrega do fluxo de entrada por imagem. A interpretação visual por IA, a separação semântica de itens e a execução completa sem intervenção ainda serão etapas posteriores. `tests/test_reference_import.py` verifica preservação da original, recortes, rascunhos, aprovação, acessórios separados, integração e responsividade.
+
 ## Arquitetura real
 
 | Camada | Responsabilidade |
@@ -187,6 +201,22 @@ Para comparar uma instalação ou gerar um inventário atualizado, sem carregar 
 Esse inventário não inclui pesos nem distribuições portáteis e não constitui um instalador dessas ferramentas. Uma cópia upstream pode diferir dos arquivos locais registrados; reproduzir toda a geração exige também a distribuição correspondente, os nós, os pesos e extensões compatíveis. Nenhum arquivo externo foi corrigido ou reinstalado por esta preparação.
 
 ## Como iniciar
+
+### Acesso pela Área de Trabalho
+
+`AssetFactory.exe` é um lançador leve do aplicativo local. Ele abre a interface sem janela de terminal, usa o Python configurado e registra a sessão em `logs/desktop_<data>.log`. Ao abrir novamente pelo mesmo lançador, ele informa que a instância já está em execução. Modelos e ferramentas externas continuam nas instalações existentes.
+
+Para criar ou recriar o executável na Área de Trabalho, execute na raiz do projeto:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_desktop_app.ps1
+```
+
+O script usa o compilador .NET Framework disponível no Windows, gera o ícone e o executável em `tools/desktop/` e copia `AssetFactory.exe` para a Área de Trabalho. Ele não substitui outro executável de mesmo nome que não seja esse lançador. Não exige PyInstaller nem altera as dependências Python. O código-fonte do lançador é versionável; os binários gerados ficam em `tools/`, já ignorado pelo Git.
+
+O lançador depende da pasta do projeto e do ambiente configurado. Se mover o projeto ou trocar o Python, recrie o executável. Para conferir a ligação com a instalação sem abrir a interface, use `AssetFactory.exe --check`; o resultado detalhado fica no log da sessão.
+
+### Acesso pelo terminal
 
 No PowerShell, a partir do projeto local com os ambientes já preparados:
 

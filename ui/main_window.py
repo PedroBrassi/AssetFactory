@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from PySide6.QtCore import QSettings, QTimer, Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QKeySequence, QShortcut, QIcon
 from ui.theme import apply_theme
 from ui.pages.dashboard import DashboardPage
 from ui.pages.image_generation import ImageGenerationPage
@@ -27,6 +27,7 @@ from ui.pages.perspectives import PerspectivesPage
 from ui.pages.normalization import NormalizationPage
 from ui.pages.diagnostics import DiagnosticsPage
 from ui.pages.gpu import GpuPage, memory_text
+from ui.pages.reference_import import ReferenceImportPage
 from ui.workers.gpu_monitor import GpuMonitor
 
 from services.pipeline_manager import PipelineManager
@@ -38,6 +39,9 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("AssetFactory")
+        desktop_icon = Path(__file__).resolve().parents[1] / "tools/desktop/AssetFactory.ico"
+        if desktop_icon.is_file():
+            self.setWindowIcon(QIcon(str(desktop_icon)))
         self.resize(1360, 860)
         self.setMinimumSize(900, 600)
 
@@ -100,12 +104,13 @@ class MainWindow(QMainWindow):
             "Otimização",
             "Diagnóstico",
             "GPU e VRAM",
+            "Importar referência",
         ]
 
         navigation_labels = [
             "Visão geral", "01   Gerar imagem", "02   Perspectivas",
             "03   Preparar imagens", "04   Reconstrução 3D",
-            "05   Otimizar e exportar", "Diagnóstico", "GPU e VRAM",
+            "05   Otimizar e exportar", "Diagnóstico", "GPU e VRAM", "Importar referência",
         ]
         self._page_hints = [
             "Acompanhe o ambiente e acesse as etapas de produção.",
@@ -116,6 +121,7 @@ class MainWindow(QMainWindow):
             "Compare, aprove e exporte o modelo para Godot 4.",
             "Confira as dependências sem iniciar os servidores.",
             "Confira a VRAM livre e os processos antes de iniciar uma geração.",
+            "Importe uma prancha e revise as vistas existentes e os acessórios.",
         ]
         for index, text in enumerate(navigation_labels):
             item = QListWidgetItem(text)
@@ -131,7 +137,7 @@ class MainWindow(QMainWindow):
         sidebar_hint.setObjectName("sidebarHint")
         sidebar_hint.setWordWrap(True)
         sidebar_layout.addWidget(sidebar_hint)
-        shortcuts_hint = QLabel("Ctrl + 1–8 para navegar")
+        shortcuts_hint = QLabel("Ctrl + 1–9 para navegar")
         shortcuts_hint.setObjectName("sidebarHint")
         sidebar_layout.addWidget(shortcuts_hint)
         self.sidebar_footer_labels = (sidebar_footer, sidebar_hint, shortcuts_hint)
@@ -219,6 +225,12 @@ class MainWindow(QMainWindow):
                 page = GpuPage()
                 self.gpu_page = page
                 page.navigate_requested.connect(self.navigation.setCurrentRow)
+
+            elif page_name == "Importar referência":
+                page = ReferenceImportPage()
+                self.reference_import_page = page
+                page.asset_saved.connect(lambda name: self.refresh_assets(select_name=name))
+                page.references_approved.connect(self._on_imported_references)
 
             else:
                 page = self._create_placeholder_page(
@@ -485,6 +497,7 @@ class MainWindow(QMainWindow):
         if (
             self.reconstruction_page._generation_running()
             or self.optimization_page._is_running()
+            or self.reference_import_page.is_busy()
         ):
             QMessageBox.warning(
                 self,
@@ -575,6 +588,12 @@ class MainWindow(QMainWindow):
                 "Aguarde a preparação atual terminar.",
             )
             return
+
+        self.reference_import_page.set_asset(name)
+
+    def _on_imported_references(self, name):
+        self.refresh_assets(select_name=name)
+        self.navigation.setCurrentRow(self.pages.indexOf(self.normalization_page))
 
     def _on_optimization_event(self, status, data):
         """
@@ -768,6 +787,12 @@ class MainWindow(QMainWindow):
             return
 
         # Só iniciar o encerramento após validar todos os trabalhos ativos.
+        reference_import = getattr(self, "reference_import_page", None)
+        if reference_import is not None and reference_import.is_busy():
+            QMessageBox.warning(self, "Importação em andamento", "Aguarde a leitura ou gravação da prancha terminar.")
+            event.ignore()
+            return
+
         diagnostics = getattr(self, "diagnostics_page", None)
         if diagnostics is not None and diagnostics.is_busy():
             diagnostics.cancel_checks()
