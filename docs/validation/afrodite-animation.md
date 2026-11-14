@@ -138,3 +138,28 @@ Somente essas regiões recebem influência de canela e pé, com transições sua
 Para repetir, execute `scripts/blender_refine_afrodite_knee.py` pelo Blender com `anterior.blend pasta_nova` após `--`. Para verificar, execute `tests/blender/check_afrodite_knee.py` com `anterior.blend corrigido.blend`. Use `--python-exit-code 1` para sinalizar falhas.
 
 Próximo passo pequeno: testar o balanço da coxa e a interação da perna com a saia antes de montar um ciclo de caminhada.
+
+## Teste de balanço da coxa — diagnóstico
+
+Arquivo: `output/afrodite_referencia/animation_audit/thigh_test_20261114_01/thigh_test.blend`. A etapa acrescenta poses após o quadro 120 e mantém os pesos e a geometria da cópia anterior. Os quadros 30, 60 e 90 continuam disponíveis para os testes isolados anteriores.
+
+| Quadro | Pose | Arestas acima de 3× | Maior razão de comprimento | Pares de interseção amostrados |
+| --- | --- | --- | --- | --- |
+| 1 | Repouso | 0 | 1,00× | 0 |
+| 150 | Coxa esquerda para frente, 20° | 22 | 27,84× | 0 |
+| 180 | Coxa esquerda para trás, 15° | 17 | 21,05× | 0 |
+| 210 | Coxa direita para frente, 20° | 98 | 39,73× | 0 |
+| 240 | Coxa direita para trás, 15° | 90 | 30,30× | 118 |
+| 270 | Coxa esquerda à frente, joelho a 40° | 22 | 27,84× | 73 |
+| 300 | Coxa direita à frente, joelho a 40° | 98 | 39,73× | 175 |
+| 330 | Retorno ao repouso | 0 | 1,00× | 0 |
+
+Há imagens frontais e laterais para cada pose, exceto o repouso final. A inspeção visual confirmou arrasto de roupa e passagens da perna por painéis em algumas poses. O movimento da coxa também deslocou partes da região superior do corpo em até 0,012 unidade. **O teste da coxa não está aprovado**: a próxima correção deve tratar os pesos da coxa/quadril e a influência sobre a roupa, antes de criar a caminhada.
+
+As interseções são pares de triângulos entre 2.940 faces da parte inferior das pernas e 9.246 faces candidatas de roupa abaixo de 45% da altura. Essa classificação usa conectividade e altura, não reconhecimento semântico; pode incluir outras superfícies e não cobre toda a coxa. As contagens não medem volume penetrado nem equivalem a uma validação completa de colisão.
+
+`scripts/blender_afrodite_thigh_test.py` gera o experimento a partir do blend anterior em uma pasta nova. `tests/blender/check_afrodite_thigh.py` reabre o arquivo e verifica preservação exata de geometria/faces/UVs/pesos, poses e métricas de alongamento reproduzíveis, imagens, marcadores e hashes das fontes. Essa verificação confirma a reprodução do diagnóstico, não a qualidade do modelo.
+
+As oito poses do diagnóstico foram verificadas no arquivo salvo. Os trinta testes anteriores de cotovelo, ombro e joelho também passaram nessa cópia; esse resultado não valida os novos movimentos de coxa.
+
+Não é um ciclo de caminhada: ainda não há IK, contato dos pés, deslocamento do corpo ou simulação/colisão de tecido.
