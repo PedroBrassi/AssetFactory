@@ -116,3 +116,25 @@ A inspeção visual da pose frontal confirmou a redução do arrasto do tronco e
 Para repetir, execute `scripts/blender_refine_afrodite_shoulder.py` no Blender com os argumentos `anterior.blend pasta_nova` após `--`. Para verificar, execute `tests/blender/check_afrodite_shoulder.py` com `anterior.blend corrigido.blend`. Use `--python-exit-code 1` para sinalizar falhas na execução.
 
 Próxima etapa: corrigir joelho e influência sobre a saia. Caminhada, combinações de movimentos e validação no Godot continuam pendentes.
+
+## Correção dos pesos do joelho e proteção da saia
+
+Cópia atual para continuar: `output/afrodite_referencia/animation_audit/knee_refined_20261114_08/pose_test.blend`. O quadro 30 contém a flexão de joelho de 60°. As imagens `knee_60_side.png` e `knee_60_front.png` permitem conferir a pose lateral e frontal.
+
+As tentativas iniciais de separar roupa e perna apenas por coordenadas foram rejeitadas por piorarem as métricas. A solução em `scripts/blender_refine_afrodite_knee.py` identifica, numa cópia temporária com posições coincidentes unidas, os componentes abaixo de 31% da altura que incluem cada pé. Nessa seção foram encontrados dois componentes de perna, com 799 e 874 vértices, separados dos painéis de roupa. O mapeamento para o GLB original abrange 964 e 1.139 vértices, incluindo as costuras UV.
+
+Somente essas regiões recebem influência de canela e pé, com transições suaves no joelho e tornozelo. A geometria original não é unida nem alterada. Os pesos dos braços são mantidos, e a influência retirada da roupa é redistribuída aos grupos do corpo. Se a identificação das pernas for ambígua, o script interrompe a correção.
+
+| Métrica na flexão de 60° | Antes | Depois |
+| --- | --- | --- |
+| Arestas com comprimento superior a 3× o repouso | 19 | 0 |
+| Maior razão de comprimento | 6,21× | 1,90× |
+| Maior deslocamento fora dos componentes de perna | 0,463 unidade | Menor que 0,000001 unidade |
+
+`tests/blender/check_afrodite_knee.py` verifica ambos os joelhos a 0°, 30°, 45°, 60° e 90°, incluindo movimento efetivo da perna flexionada, estabilidade da perna oposta, regiões protegidas de roupa e corpo, normalização dos pesos, geometria/faces/UVs e hashes das fontes. Os dez casos passaram; a maior razão de comprimento foi 2,18×. Os dez testes de cotovelo e dez de ombro também passaram na nova cópia.
+
+**Limite desta etapa:** a saia deixou de acompanhar indevidamente a flexão isolada do joelho, mas permanece sem simulação de tecido e sem colisão. A perna pode atravessar painéis estáticos em algumas poses. A correção não aprova a aparência final, o movimento da coxa nem a caminhada.
+
+Para repetir, execute `scripts/blender_refine_afrodite_knee.py` pelo Blender com `anterior.blend pasta_nova` após `--`. Para verificar, execute `tests/blender/check_afrodite_knee.py` com `anterior.blend corrigido.blend`. Use `--python-exit-code 1` para sinalizar falhas.
+
+Próximo passo pequeno: testar o balanço da coxa e a interação da perna com a saia antes de montar um ciclo de caminhada.
