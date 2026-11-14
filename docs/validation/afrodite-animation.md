@@ -30,7 +30,7 @@ Em `output/afrodite_referencia/animation_audit/audit_20261114_01/`:
 
 Os arquivos gerados permanecem ignorados pelo Git. O GLB original e o estado do pipeline são preservados.
 
-## Próximo passo pequeno
+## Plano após a auditoria inicial
 
 Na cópia de trabalho, revisar os três fragmentos menores e identificar quais bordas abertas são intencionais. Depois preparar um esqueleto humano simples e pesos para testar flexão de joelho, cotovelo e ombro. Só decidir por retopologia após observar os defeitos de deformação; cabelo e saias também precisam de uma estratégia própria.
 
@@ -43,3 +43,35 @@ Executar na raiz do projeto, com Blender instalado. Informar uma **pasta nova** 
 ```
 
 O script recusa um destino existente e reutiliza `inspect_mesh` e `connected_components` da validação atual. Não altera o pipeline nem exporta por cima do GLB.
+
+## Etapa seguinte — esqueleto e poses experimentais
+
+Foi criado um esqueleto de 16 ossos, com posições aproximadas específicas para a Afrodite em A-pose. O cálculo de pesos por Bone Heat falhou tanto na malha original como numa cópia com posições coincidentes unidas. Nenhum vértice recebeu pesos válidos por essas tentativas.
+
+Para permitir uma primeira inspeção de movimento, o experimento usa pesos aproximados pela distância aos quatro ossos mais próximos, normalizados por vértice. **Esses pesos não constituem um rig aprovado** e não isolam semanticamente corpo, roupa e cabelo. A geometria, as UVs e os materiais da cópia final não foram unidos ou reparados.
+
+Arquivo de trabalho: `output/afrodite_referencia/animation_audit/pose_test_20261114_03/pose_test.blend`.
+
+Abra no Blender e selecione os quadros marcados na linha do tempo:
+
+| Quadro | Teste |
+| --- | --- |
+| 1 | Repouso |
+| 30 | Flexão de joelho de 60°, vista lateral em `knee_60.png` |
+| 60 | Flexão de cotovelo de 75°, vista frontal em `elbow_75.png` |
+| 90 | Elevação de ombro de 45°, vista frontal em `shoulder_45.png` |
+| 120 | Retorno ao repouso |
+
+As poses usam o lado X positivo do personagem, identificado como `.L` nos ossos. Existem imagens PNG e `report.json` na mesma pasta. A câmera do arquivo salvo fica frontal; use a vista lateral do Blender para examinar o joelho.
+
+### Resultado visual e limites
+
+O cotovelo e o ombro arrastam indevidamente partes da saia e do tronco. Na flexão do joelho, tecido e perna também precisam de tratamento separado. As métricas registraram arestas com alongamento superior a 3x nas três poses: 19 no joelho, 82 no cotovelo e 112 no ombro. São indicadores de deformação deste rig experimental, não uma prova de que a geometria é irrecuperável.
+
+**Não aprovado para uso no jogo.** Corrigir primeiro a posição dos ossos e os pesos, começando pelo cotovelo: retirar influência do antebraço/mão sobre a saia e o tronco e refinar a transição do cotovelo. Repetir o teste antes de decidir pela necessidade de retopologia. Roupas, cabelo, dedos e uma caminhada completa continuam pendentes.
+
+### Verificação realizada
+
+O `.blend` salvo foi reaberto no Blender: 16 ossos, modificador vinculado ao esqueleto, pesos normalizados, ação com poses nos quadros indicados, contagens originais de vértices/faces e camada UV preservadas. O SHA-256 do GLB original permanece igual ao registrado acima. O teste não altera o pipeline nem gera outra exportação Godot.
+
+Para repetir em outra pasta nova, execute `scripts/blender_afrodite_pose_test.py` com os mesmos dois argumentos da auditoria (GLB e destino). Esse script é um experimento específico, não um autorig geral.
