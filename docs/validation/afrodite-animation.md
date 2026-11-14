@@ -75,3 +75,24 @@ O cotovelo e o ombro arrastam indevidamente partes da saia e do tronco. Na flex�
 O `.blend` salvo foi reaberto no Blender: 16 ossos, modificador vinculado ao esqueleto, pesos normalizados, ação com poses nos quadros indicados, contagens originais de vértices/faces e camada UV preservadas. O SHA-256 do GLB original permanece igual ao registrado acima. O teste não altera o pipeline nem gera outra exportação Godot.
 
 Para repetir em outra pasta nova, execute `scripts/blender_afrodite_pose_test.py` com os mesmos dois argumentos da auditoria (GLB e destino). Esse script é um experimento específico, não um autorig geral.
+
+## Correção dos pesos do cotovelo
+
+Arquivo atualizado: `output/afrodite_referencia/animation_audit/elbow_refined_20261114_02/pose_test.blend`.
+O quadro 60 contém o cotovelo de 75° e o quadro 90 continua disponível para revisar o ombro.
+
+`scripts/blender_refine_afrodite_elbow.py` abre o experimento anterior e salva outra cópia. A correção restringe a influência do antebraço e da mão ao corredor geométrico dos braços em A-pose, redistribui os pesos fora dessa região e suaviza a transição no cotovelo e no pulso. Não separa semanticamente roupa e corpo. O corredor usa o contorno XZ e um limite de profundidade, pois os ossos aproximados estavam deslocados em relação à superfície do braço.
+
+Na pose do cotovelo de 75°:
+
+| Métrica | Antes | Depois |
+| --- | --- | --- |
+| Arestas com comprimento superior a 3× o repouso | 82 | 0 |
+| Maior razão de comprimento | 6,56× | 1,26× |
+| Maior deslocamento fora dos corredores dos braços | 0,105 unidade | Menor que 0,000001 unidade |
+
+A inspeção visual confirmou que a saia e o tronco deixaram de acompanhar a flexão do antebraço na região protegida. Isso é uma melhora do teste de cotovelo, não uma aprovação de todo o rig. A pose de ombro ainda apresenta deformações do tronco e requer um ajuste próprio; o joelho também continua pendente.
+
+Verificação automatizada em `tests/blender/check_afrodite_elbow.py`: reabre os arquivos e verifica os dois cotovelos a 0°, 30°, 60°, 75° e 90°; pesos normalizados, geometria e UVs iguais à cópia anterior, região central protegida estável e hash do GLB original preservado. Os dez casos passaram; a maior razão de comprimento foi 1,33×. Essas métricas não medem auto-interseções ou qualidade artística.
+
+Para repetir, use o Blender com `--python-exit-code 1 --python scripts/blender_refine_afrodite_elbow.py -- anterior.blend pasta_nova`. Para verificar o resultado, execute `tests/blender/check_afrodite_elbow.py` pelo Blender com os argumentos `anterior.blend corrigido.blend` após `--`.
