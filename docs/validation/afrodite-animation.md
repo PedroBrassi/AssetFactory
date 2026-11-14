@@ -96,3 +96,23 @@ A inspeção visual confirmou que a saia e o tronco deixaram de acompanhar a fle
 Verificação automatizada em `tests/blender/check_afrodite_elbow.py`: reabre os arquivos e verifica os dois cotovelos a 0°, 30°, 60°, 75° e 90°; pesos normalizados, geometria e UVs iguais à cópia anterior, região central protegida estável e hash do GLB original preservado. Os dez casos passaram; a maior razão de comprimento foi 1,33×. Essas métricas não medem auto-interseções ou qualidade artística.
 
 Para repetir, use o Blender com `--python-exit-code 1 --python scripts/blender_refine_afrodite_elbow.py -- anterior.blend pasta_nova`. Para verificar o resultado, execute `tests/blender/check_afrodite_elbow.py` pelo Blender com os argumentos `anterior.blend corrigido.blend` após `--`.
+
+## Correção dos pesos do ombro
+
+Para continuar o trabalho, use agora `output/afrodite_referencia/animation_audit/shoulder_refined_20261114_03/pose_test.blend`. O quadro 90 mostra a elevação do ombro de 45°; o quadro 60 mantém o teste do cotovelo e o quadro 1 é o repouso.
+
+`scripts/blender_refine_afrodite_shoulder.py` reduz a influência dos braços sobre o centro do tronco e o cabelo posterior usando transições suaves nas coordenadas da A-pose. O peso retirado é redistribuído aos grupos do corpo; os pesos dos antebraços e das mãos são preservados. A geometria não é alterada.
+
+| Métrica na elevação de 45° | Antes | Depois |
+| --- | --- | --- |
+| Arestas com comprimento superior a 3× o repouso | 101 | 0 |
+| Maior razão de comprimento | 8,31× | 2,46× |
+| Maior deslocamento no centro do tronco e cabelo posterior protegidos | 0,082 unidade | Menor que 0,000001 unidade |
+
+A inspeção visual da pose frontal confirmou a redução do arrasto do tronco e do cabelo. O ombro continua sendo um rig experimental: as máscaras não reconhecem semanticamente o corpo, e métricas de arestas não aprovam anatomia, volume, auto-interseções ou qualidade artística.
+
+`tests/blender/check_afrodite_shoulder.py` passou nos dois ombros a 0°, 15°, 30°, 45° e 60°; a pior razão de comprimento foi 2,90×. Também verificou normalização dos pesos, preservação exata de vértices/faces/UVs, pesos dos antebraços e mãos e hashes da cadeia de fontes até o GLB exportado. Os dez testes anteriores de cotovelo passaram na nova cópia, com a mesma pior razão de 1,33×.
+
+Para repetir, execute `scripts/blender_refine_afrodite_shoulder.py` no Blender com os argumentos `anterior.blend pasta_nova` após `--`. Para verificar, execute `tests/blender/check_afrodite_shoulder.py` com `anterior.blend corrigido.blend`. Use `--python-exit-code 1` para sinalizar falhas na execução.
+
+Próxima etapa: corrigir joelho e influência sobre a saia. Caminhada, combinações de movimentos e validação no Godot continuam pendentes.
