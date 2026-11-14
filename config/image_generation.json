@@ -1,0 +1,15 @@
+﻿{
+  "server_url": "http://127.0.0.1:8188",
+  "listen": "127.0.0.1",
+  "port": 8188,
+  "default_width": 1024,
+  "default_height": 1024,
+  "default_steps": 28,
+  "default_cfg": 7.0,
+  "default_sampler": "dpmpp_2m",
+  "default_scheduler": "karras",
+  "default_seed": -1,
+  "default_batch_size": 1,
+  "default_checkpoint": null,
+  "default_negative_prompt": "low quality, blurry, deformed, bad anatomy, extra limbs, cropped, watermark, text, signature, duplicate body parts"
+}

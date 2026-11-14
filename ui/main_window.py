@@ -1,0 +1,956 @@
+import sys
+
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QMainWindow,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+    QMessageBox,
+    QComboBox,
+    QPushButton,
+)
+
+from PySide6.QtCore import QSettings, QTimer, Qt
+from ui.pages.dashboard import DashboardPage
+from ui.pages.image_generation import ImageGenerationPage
+from ui.pages.reconstruction import ReconstructionPage
+from ui.pages.optimization import OptimizationPage
+from ui.pages.perspectives import PerspectivesPage
+from ui.pages.normalization import NormalizationPage
+
+from services.pipeline_manager import PipelineManager
+from pathlib import Path
+
+class MainWindow(QMainWindow):
+
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("AssetFactory")
+        self.resize(1180, 760)
+        self.setMinimumSize(900, 600)
+
+        # Inicializar os serviços antes da interface.
+        self.pipeline_manager = PipelineManager()
+        self.settings = QSettings(
+            "AssetFactory",
+            "AssetFactory",
+        )
+        self.active_asset_name = None
+
+        self._setup_ui()
+        self._apply_style()
+
+
+    def _setup_ui(self):
+        central = QWidget()
+        self.setCentralWidget(central)
+
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        # ==================================
+        # Barra lateral
+        # ==================================
+
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(240)
+
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(18, 24, 18, 24)
+        sidebar_layout.setSpacing(18)
+
+        logo = QLabel("ASSETFACTORY")
+        logo.setObjectName("logo")
+        sidebar_layout.addWidget(logo)
+
+        subtitle = QLabel("Asset Production Studio")
+        subtitle.setObjectName("subtitle")
+        sidebar_layout.addWidget(subtitle)
+
+        self.navigation = QListWidget()
+        self.navigation.setObjectName("navigation")
+
+        page_names = [
+            "Visão geral",
+            "Gerar imagem",
+            "Perspectivas",
+            "Normalização",
+            "Reconstrução 3D",
+            "Otimização",
+            "Diagnóstico",
+        ]
+
+        self.navigation.addItems(page_names)
+        sidebar_layout.addWidget(self.navigation)
+
+        # ==================================
+        # Conteúdo principal
+        # ==================================
+
+        content = QFrame()
+        content.setObjectName("content")
+
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(36, 30, 36, 30)
+
+        # ==================================
+        # Gerenciamento de ativos
+        # ==================================
+
+        asset_toolbar = QHBoxLayout()
+        asset_toolbar.setSpacing(12)
+
+        asset_label = QLabel("Ativo atual:")
+        asset_label.setStyleSheet(
+            "color: #ADB9CA; font-weight: 600;"
+        )
+
+        self.asset_selector = QComboBox()
+        self.asset_selector.setMinimumWidth(260)
+        self.asset_selector.setMinimumHeight(34)
+
+        self.refresh_assets_button = QPushButton(
+            "Atualizar projetos"
+        )
+
+        self.refresh_assets_button.clicked.connect(
+            self.refresh_assets
+        )
+
+        asset_toolbar.addWidget(asset_label)
+        asset_toolbar.addWidget(self.asset_selector, 1)
+        asset_toolbar.addWidget(self.refresh_assets_button)
+
+        content_layout.addLayout(asset_toolbar)
+
+
+        self.pages = QStackedWidget()
+
+        # Uma página para cada item do menu.
+        for page_name in page_names:
+            if page_name == "Visão geral":
+                page = DashboardPage()
+
+            elif page_name == "Gerar imagem":
+                page = ImageGenerationPage()
+                self.image_generation_page = page
+
+            elif page_name == "Reconstrução 3D":
+                page = ReconstructionPage()
+                self.reconstruction_page = page
+            
+            elif page_name == "Otimização":
+                page = OptimizationPage()
+                self.optimization_page = page
+
+            elif page_name == "Perspectivas":
+                page = PerspectivesPage()
+                self.perspectives_page = page
+
+            elif page_name == "Normalização":
+                page = NormalizationPage()
+                self.normalization_page = page
+
+            else:
+                page = self._create_placeholder_page(
+                    page_name
+                )
+
+            self.pages.addWidget(page)
+
+        content_layout.addWidget(self.pages)
+
+        layout.addWidget(sidebar)
+        layout.addWidget(content, stretch=1)
+
+        # ==================================
+        # Navegação
+        # ==================================
+
+        self.navigation.currentRowChanged.connect(
+            self.pages.setCurrentIndex
+        )
+
+        self.navigation.setCurrentRow(0)
+        self.reconstruction_page.model_ready.connect(
+            self.open_model_for_optimization
+        )
+
+        self.asset_selector.currentIndexChanged.connect(
+            self._on_asset_changed
+        )
+        
+        self.refresh_assets()
+
+        self.optimization_page.pipeline_event.connect(
+            self._on_optimization_event
+        )
+
+        self.optimization_page.export_event.connect(
+            self._on_export_event
+        )
+
+        self.perspectives_page.perspectives_ready.connect(
+            self._on_perspectives_ready
+        )
+
+        self.image_generation_page.reference_approved.connect(
+            self._on_reference_approved
+        )
+
+        self.normalization_page.stage_event.connect(
+            self._on_preparation_event
+        )
+
+        self.normalization_page.images_ready.connect(
+            self._on_prepared_images_ready
+        )
+
+    def fix_initial_window_geometry(self):
+        """
+        Corrige a posição inicial da janela e força
+        a atualização visual após sua exibição.
+        """
+        screen = self.screen()
+
+        if screen is None:
+            screen = QApplication.primaryScreen()
+
+        if screen is None:
+            return
+
+        available = screen.availableGeometry()
+
+        # Mantém a janela dentro da área utilizável
+        # do monitor, respeitando a barra de tarefas.
+        width = min(1180, max(600, available.width() - 40))
+        height = min(760, max(450, available.height() - 60))
+
+        x = available.x() + (available.width() - width) // 2
+        y = available.y() + (available.height() - height) // 2
+
+        self.setGeometry(x, y, width, height)
+
+        # Redimensionamento mínimo para forçar o Qt/Windows
+        # a atualizar a moldura, já que um redimensionamento
+        # manual está fazendo os botões reaparecerem.
+        self.resize(width - 1, height)
+        self.resize(width, height)
+
+        print(
+            "[AssetFactory] Geometria inicial:",
+            self.geometry(),
+            flush=True,
+        )
+
+
+    def _create_placeholder_page(self, page_name):
+        """Cria páginas ainda não implementadas."""
+
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+
+        title = QLabel(page_name)
+        title.setObjectName("pageTitle")
+
+        description = QLabel(
+            "Esta funcionalidade será integrada ao pipeline."
+        )
+        description.setObjectName("pageDescription")
+
+        page_layout.addWidget(title)
+        page_layout.addWidget(description)
+        page_layout.addStretch()
+
+        return page
+
+
+    def open_model_for_optimization(self, model_path):
+        """
+        Recebe o GLB produzido pelo Hunyuan3D
+        e abre automaticamente a página de otimização.
+        """
+        from pathlib import Path
+
+        path = Path(model_path).resolve()
+
+        if not path.is_file():
+            QMessageBox.warning(
+                self,
+                "Modelo não encontrado",
+                f"O GLB não existe:\n{path}",
+            )
+            return False
+
+        if path.suffix.lower() != ".glb":
+            QMessageBox.warning(
+                self,
+                "Formato inválido",
+                "O arquivo deve ser um GLB.",
+            )
+            return False
+
+        # Reutiliza a validação e o carregamento
+        # já implementados na OptimizationPage.
+        if not self.optimization_page.load_source(str(path)):
+            return False
+
+        try:
+            self.pipeline_manager.register_model(
+                name=path.parent.name,
+                model_path=str(path),
+            )
+        except Exception as error:
+            QMessageBox.warning(
+                self,
+                "Registro do pipeline",
+                "O modelo foi carregado, mas não foi "
+                f"possível registrar seu estado:\n{error}",
+            )
+
+        # Seleciona a página correspondente no menu.
+        self.navigation.setCurrentRow(
+            self.pages.indexOf(self.optimization_page)
+        )
+
+        self.refresh_assets(
+            select_name=path.parent.name
+        )
+
+        return True
+
+
+    def refresh_assets(self, select_name=None):
+        """
+        Atualiza a lista de ativos registrados.
+
+        Preserva a seleção atual ou recupera
+        o último ativo utilizado.
+        """
+        current = self.asset_selector.currentData()
+
+        preferred = (
+            select_name
+            or current
+            or self.settings.value(
+                "last_asset",
+                "",
+                type=str,
+            )
+        )
+
+        assets = self.pipeline_manager.list_assets()
+
+        self.asset_selector.blockSignals(True)
+        self.asset_selector.clear()
+
+        for asset in assets:
+            name = asset["name"]
+            self.asset_selector.addItem(name, name)
+
+        self.asset_selector.blockSignals(False)
+
+        if not assets:
+            self.active_asset_name = None
+            return
+
+        names = [asset["name"] for asset in assets]
+
+        if preferred not in names:
+            preferred = names[0]
+
+        index = self.asset_selector.findData(preferred)
+
+        self.asset_selector.blockSignals(True)
+        self.asset_selector.setCurrentIndex(index)
+        self.asset_selector.blockSignals(False)
+
+        self._on_asset_changed()
+
+
+    def _on_asset_changed(self, index=None):
+        """
+        Recupera o projeto selecionado e
+        carrega seu último GLB registrado.
+        """
+        name = self.asset_selector.currentData()
+
+        if not name:
+            return
+
+        # Não trocar de projeto enquanto houver
+        # processamento assíncrono em andamento.
+        if (
+            self.reconstruction_page._generation_running()
+            or self.optimization_page._is_running()
+        ):
+            QMessageBox.warning(
+                self,
+                "Processamento em andamento",
+                "Aguarde o processamento terminar "
+                "antes de trocar de ativo.",
+            )
+
+            previous_index = (
+                self.asset_selector.findData(
+                    self.active_asset_name
+                )
+            )
+
+            self.asset_selector.blockSignals(True)
+            self.asset_selector.setCurrentIndex(
+                previous_index
+            )
+            self.asset_selector.blockSignals(False)
+            return
+
+        try:
+            state = self.pipeline_manager.load_asset(name)
+
+        except Exception as error:
+            QMessageBox.warning(
+                self,
+                "Erro ao carregar projeto",
+                str(error),
+            )
+            return
+
+        # Caminho registrado na reconstrução.
+        reconstruction = state["stages"]["reconstruction"]
+
+        model_path = reconstruction.get(
+            "files", {}
+        ).get("model")
+
+        if model_path:
+            model = Path(model_path).resolve()
+
+            if self.optimization_page.load_source(str(model)):
+                # Recupera a otimização e exportação
+                # associadas ao ativo selecionado.
+                self.optimization_page.restore_pipeline_results(
+                    state
+                )
+
+                self.navigation.setCurrentRow(
+                    self.pages.indexOf(
+                        self.optimization_page
+                    )
+                )
+
+            else:
+                QMessageBox.warning(
+                    self,
+                    "Modelo não localizado",
+                    f"O projeto existe, mas o GLB "
+                    f"registrado não foi encontrado:\n{model}",
+                )
+
+        self.active_asset_name = name
+
+        self.settings.setValue(
+            "last_asset",
+            name,
+        )
+
+        print(
+            "[AssetFactory] Ativo selecionado:",
+            name,
+        )
+
+        if not self.perspectives_page.set_asset(name):
+            QMessageBox.warning(
+                self,
+                "Geração em andamento",
+                "Aguarde a perspectiva atual terminar.",
+            )
+            return
+
+        if not self.normalization_page.set_asset(name):
+            QMessageBox.warning(
+                self,
+                "Preparação em andamento",
+                "Aguarde a preparação atual terminar.",
+            )
+            return
+
+    def _on_optimization_event(self, status, data):
+        """
+        Registra no pipeline os eventos emitidos
+        pela página de otimização.
+        """
+        try:
+            source = self.optimization_page.source_path
+
+            if source is None:
+                raise ValueError(
+                    "Nenhum modelo de origem selecionado."
+                )
+
+            output_root = (
+                Path(__file__).resolve().parents[1]
+                / "output"
+            ).resolve()
+
+            source = Path(source).resolve()
+            relative = source.relative_to(output_root)
+
+            if len(relative.parts) < 2:
+                raise ValueError(
+                    "O modelo não pertence a um ativo."
+                )
+
+            name = relative.parts[0]
+
+            if status == "running":
+                files = None
+
+            elif status in (
+                "awaiting_approval",
+                "completed",
+            ):
+                files = {
+                    "model": data["model"],
+                    "report": data["report"],
+                }
+
+            else:
+                files = None
+
+            self.pipeline_manager.update_stage(
+                name=name,
+                stage="optimization",
+                status=status,
+                files=files,
+                error=data.get("error"),
+            )
+
+            print(
+                "[PipelineManager]",
+                name,
+                "optimization:",
+                status,
+            )
+
+        except Exception as error:
+            print(
+                "[PipelineManager] Falha ao registrar otimização:",
+                error,
+            )
+
+            QMessageBox.warning(
+                self,
+                "Estado do pipeline",
+                "A operação principal não foi desfeita, "
+                "mas houve uma falha ao registrar seu estado:\n"
+                f"{error}",
+            )
+
+
+    def _on_export_event(self, status, data):
+        """
+        Registra o estado da exportação para Godot 4.
+        """
+        try:
+            source = Path(data["source"]).resolve()
+
+            output_root = (
+                Path(__file__).resolve().parents[1]
+                / "output"
+            ).resolve()
+
+            relative = source.relative_to(output_root)
+
+            if len(relative.parts) < 2:
+                raise ValueError(
+                    "Origem fora da estrutura de ativos."
+                )
+
+            name = relative.parts[0]
+
+            files = None
+
+            if status == "completed":
+                files = {
+                    "model": data["model"],
+                    "manifest": data["manifest"],
+                    "validation": data["validation"],
+                }
+
+            self.pipeline_manager.update_stage(
+                name=name,
+                stage="export",
+                status=status,
+                files=files,
+                error=data.get("error"),
+            )
+
+            print(
+                "[PipelineManager]",
+                name,
+                "export:",
+                status,
+            )
+
+        except Exception as error:
+            print(
+                "[PipelineManager] Erro ao registrar exportação:",
+                error,
+            )
+
+            QMessageBox.warning(
+                self,
+                "Registro da exportação",
+                "Não foi possível atualizar "
+                "o estado persistente:\n"
+                f"{error}",
+            )
+
+
+    def closeEvent(self, event):
+        # 1. Impedir o fechamento durante trabalhos ativos.
+        for index in range(self.pages.count()):
+            page = self.pages.widget(index)
+
+            if isinstance(page, ReconstructionPage):
+                if page._generation_running():
+                    QMessageBox.warning(
+                        self,
+                        "Reconstrução em andamento",
+                        "Aguarde a reconstrução 3D terminar "
+                        "antes de fechar o AssetFactory.",
+                    )
+                    event.ignore()
+                    return
+
+            if isinstance(page, OptimizationPage):
+                if page._is_running():
+                    QMessageBox.warning(
+                        self,
+                        "Processamento em andamento",
+                        "Aguarde a otimização ou exportação "
+                        "terminar antes de fechar o AssetFactory.",
+                    )
+                    event.ignore()
+                    return
+
+        if self.perspectives_page.is_busy():
+            QMessageBox.warning(
+                self,
+                "Perspectiva em andamento",
+                "Aguarde a geração FLUX terminar.",
+            )
+            event.ignore()
+            return
+
+        if self.normalization_page.is_busy():
+            QMessageBox.warning(
+                self,
+                "Preparação em andamento",
+                "Aguarde a preparação das imagens terminar.",
+            )
+            event.ignore()
+            return
+
+        if (
+            self.image_generation_page.worker is not None
+            and self.image_generation_page.worker.isRunning()
+        ):
+            QMessageBox.warning(
+                self,
+                "Geração em andamento",
+                "Aguarde a geração SDXL terminar "
+                "antes de fechar o AssetFactory.",
+            )
+            event.ignore()
+            return
+
+        # Só iniciar o encerramento após validar todos os trabalhos ativos.
+        controls = [self.image_generation_page.comfy_control]
+        controls.extend(
+            self.pages.widget(index).hunyuan_control
+            for index in range(self.pages.count())
+            if isinstance(self.pages.widget(index), ReconstructionPage)
+        )
+        for control in controls:
+            if not control.shutdown():
+                # O fechamento foi recusado: manter a interface operacional.
+                for item in controls:
+                    item.resume_status_monitor()
+                QMessageBox.warning(
+                    self,
+                    "Encerramento em andamento",
+                    "Não foi possível finalizar os processos dos servidores "
+                    "com segurança. Tente fechar novamente.",
+                )
+                event.ignore()
+                return
+
+        # 3. Permitir o encerramento normal.
+        super().closeEvent(event)
+
+
+    def _apply_style(self):
+        self.setStyleSheet("""
+            QMainWindow, #content {
+                background-color: #10141B;
+            }
+
+            #sidebar {
+                background-color: #171D27;
+                border-right: 1px solid #2A3443;
+            }
+
+            #logo {
+                color: #F4F6FA;
+                font-size: 21px;
+                font-weight: 800;
+            }
+
+            #subtitle {
+                color: #8593A7;
+                font-size: 12px;
+            }
+
+            #navigation {
+                background: transparent;
+                border: none;
+                color: #ADB9CA;
+                font-size: 14px;
+                outline: none;
+            }
+
+            #navigation::item {
+                padding: 14px 12px;
+                border-radius: 7px;
+            }
+
+            #navigation::item:selected {
+                background-color: #26384B;
+                color: #FFFFFF;
+            }
+
+            #navigation::item:hover {
+                background-color: #222C3A;
+            }
+
+            #pageTitle {
+                color: #F4F6FA;
+                font-size: 28px;
+                font-weight: 700;
+            }
+
+            #pageDescription {
+                color: #91A0B3;
+                font-size: 14px;
+                margin-top: 12px;
+            }
+        """)
+  
+    def _on_perspectives_ready(self, name, files):
+        """
+        Registra as perspectivas aprovadas
+        e abre a página Normalização.
+        """
+        try:
+            required = ("front", "back", "left")
+
+            for view in required:
+                path = files.get(view)
+
+                if not path or not Path(path).is_file():
+                    raise FileNotFoundError(
+                        f"Vista obrigatória ausente: {view}"
+                    )
+
+            if self.normalization_page.is_busy():
+                raise RuntimeError(
+                    "Existe uma preparação de imagens em andamento."
+                )
+
+            self.pipeline_manager.update_stage(
+                name=name,
+                stage="perspectives",
+                status="completed",
+                files=files,
+            )
+
+            if not self.normalization_page.set_asset(name):
+                raise RuntimeError(
+                    "Não foi possível selecionar o ativo "
+                    "na página Normalização."
+                )
+
+            self.navigation.setCurrentRow(
+                self.pages.indexOf(
+                    self.normalization_page
+                )
+            )
+
+            print(
+                "[PipelineManager]",
+                name,
+                "perspectives: completed",
+                flush=True,
+            )
+
+            print(
+                "[AssetFactory] Perspectivas enviadas "
+                "para Normalização.",
+                flush=True,
+            )
+
+        except Exception as error:
+            QMessageBox.warning(
+                self,
+                "Integração das perspectivas",
+                str(error),
+            )
+
+    def _on_reference_approved(self, name, image_path):
+        """Registra a referência e abre as perspectivas."""
+        try:
+            self.pipeline_manager.update_stage(
+                name=name,
+                stage="image",
+                status="completed",
+                files={"reference": image_path},
+            )
+
+            self.refresh_assets(select_name=name)
+
+            if not self.perspectives_page.set_asset(name):
+                raise RuntimeError(
+                    "Existe uma perspectiva sendo gerada."
+                )
+
+            self.navigation.setCurrentRow(
+                self.pages.indexOf(self.perspectives_page)
+            )
+
+            print(
+                "[PipelineManager]",
+                name,
+                "image: completed",
+            )
+
+        except Exception as error:
+            QMessageBox.warning(
+                self,
+                "Integração de imagens",
+                "A referência foi aprovada, mas não foi "
+                "possível atualizar o fluxo:\n"
+                f"{error}",
+            )
+
+
+    def _on_preparation_event(self, name, status, data):
+        try:
+            files = None
+
+            if status in (
+                "awaiting_approval",
+                "completed",
+            ):
+                files = data
+
+            self.pipeline_manager.update_stage(
+                name=name,
+                stage="preparation",
+                status=status,
+                files=files,
+                error=data.get("error"),
+            )
+
+            print(
+                "[PipelineManager]",
+                name,
+                "preparation:",
+                status,
+            )
+
+        except Exception as error:
+            QMessageBox.warning(
+                self,
+                "Registro da preparação",
+                str(error),
+            )
+
+    def _on_prepared_images_ready(self, name, files):
+        """
+        Preenche a página de reconstrução
+        com as imagens normalizadas.
+        Não inicia a reconstrução automaticamente.
+        """
+        page = self.reconstruction_page
+
+        if page._generation_running():
+            QMessageBox.warning(
+                self,
+                "Reconstrução em andamento",
+                "Aguarde a reconstrução atual terminar.",
+            )
+            return
+
+        front = files.get("front")
+
+        if not front or not Path(front).is_file():
+            QMessageBox.warning(
+                self,
+                "Imagem frontal ausente",
+                "A preparação não retornou uma vista frontal.",
+            )
+            return
+
+        page.name_input.setText(name)
+
+        # O Hunyuan usa uma imagem principal obrigatória.
+        page.image_inputs["principal"].setText(front)
+
+        for key in ("front", "back", "left", "right"):
+            path = files.get(key)
+
+            page.image_inputs[key].setText(
+                str(path) if path else ""
+            )
+
+        self.navigation.setCurrentRow(
+            self.pages.indexOf(page)
+        )
+
+        print(
+            "[AssetFactory]",
+            name,
+            "imagens enviadas ao Hunyuan3D.",
+        )
+
+
+def main():
+    print(
+        "[AssetFactory] Inicializando aplicação...",
+        flush=True,
+    )
+
+    app = QApplication(sys.argv)
+
+    window = MainWindow()
+    window.show()
+
+    print(
+        "[AssetFactory] Janela apresentada.",
+        flush=True,
+    )
+
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

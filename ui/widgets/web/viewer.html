@@ -1,0 +1,334 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AssetFactory 3D Viewer</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: #111A25;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        #viewport {
+            width: 100%;
+            height: 100%;
+        }
+
+        #message {
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            right: 12px;
+            color: #91A0B3;
+            font-size: 12px;
+            pointer-events: none;
+        }
+    </style>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "/three.module.js",
+            "three/addons/controls/OrbitControls.js":
+                "/OrbitControls.js",
+            "three/addons/loaders/GLTFLoader.js":
+                "/GLTFLoader.js"
+        }
+    }
+    </script>
+</head>
+
+<body>
+    <div id="viewport"></div>
+    <div id="message">Selecione um arquivo GLB.</div>
+
+    <script>
+    window.viewerReady = false;
+
+    window.addEventListener("error", (event) => {
+        console.error(
+            "[AssetFactory] Erro:",
+            event.message || event
+        );
+    });
+
+    window.addEventListener(
+        "unhandledrejection",
+        (event) => {
+            console.error(
+                "[AssetFactory] Promise rejeitada:",
+                event.reason
+            );
+        }
+    );
+</script>
+    
+    <script type="module">
+        import * as THREE from "three";
+
+        import { OrbitControls } from
+            "three/addons/controls/OrbitControls.js";
+
+        import { GLTFLoader } from
+            "three/addons/loaders/GLTFLoader.js";
+
+        const viewport = document.getElementById("viewport");
+        const message = document.getElementById("message");
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color("#111A25");
+
+        const camera = new THREE.PerspectiveCamera(
+            45,
+            1,
+            0.01,
+            1000
+        );
+
+        camera.position.set(3, 2, 4);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: false
+        });
+
+        renderer.setPixelRatio(
+            Math.min(window.devicePixelRatio, 2)
+        );
+
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        viewport.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(
+            camera,
+            renderer.domElement
+        );
+
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+
+        scene.add(new THREE.HemisphereLight(
+            0xffffff,
+            0x44556b,
+            2.0
+        ));
+
+        const keyLight = new THREE.DirectionalLight(
+            0xffffff,
+            2.3
+        );
+        keyLight.position.set(4, 7, 5);
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(
+            0x89b7ff,
+            1.2
+        );
+        fillLight.position.set(-4, 2, -3);
+        scene.add(fillLight);
+
+        const grid = new THREE.GridHelper(
+            10,
+            20,
+            0x40536a,
+            0x263547
+        );
+
+        scene.add(grid);
+
+        const loader = new GLTFLoader();
+
+        let currentModel = null;
+        let wireframe = false;
+        let lastRequest = 0;
+
+        function setMessage(text) {
+            message.textContent = text;
+        }
+
+        function disposeModel(model) {
+            if (!model) return;
+
+            model.traverse((node) => {
+                if (!node.isMesh) return;
+
+                if (node.geometry) {
+                    node.geometry.dispose();
+                }
+
+                const materials = Array.isArray(node.material)
+                    ? node.material
+                    : [node.material];
+
+                materials.forEach((material) => {
+                    if (!material) return;
+
+                    for (const value of Object.values(material)) {
+                        if (value && value.isTexture) {
+                            value.dispose();
+                        }
+                    }
+
+                    material.dispose();
+                });
+            });
+        }
+
+        function fitCamera(object) {
+            const box = new THREE.Box3().setFromObject(object);
+
+            if (box.isEmpty()) {
+                return;
+            }
+
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            const maxSize = Math.max(size.x, size.y, size.z);
+
+            if (maxSize <= 0) {
+                return;
+            }
+
+            controls.target.copy(center);
+
+            const fov = THREE.MathUtils.degToRad(camera.fov);
+            const aspect = camera.aspect;
+
+            const verticalDistance =
+                (maxSize / 2) / Math.tan(fov / 2);
+
+            const horizontalDistance =
+                verticalDistance / Math.max(aspect, 0.1);
+
+            const distance = Math.max(
+                verticalDistance,
+                horizontalDistance
+            ) * 1.65;
+
+            camera.position.set(
+                center.x + distance * 0.7,
+                center.y + distance * 0.45,
+                center.z + distance
+            );
+
+            camera.near = Math.max(maxSize / 1000, 0.001);
+            camera.far = Math.max(distance * 20, 100);
+            camera.updateProjectionMatrix();
+
+            controls.update();
+        }
+
+        function applyWireframe(enabled) {
+            if (!currentModel) return;
+
+            currentModel.traverse((node) => {
+                if (!node.isMesh) return;
+
+                const materials = Array.isArray(node.material)
+                    ? node.material
+                    : [node.material];
+
+                materials.forEach((material) => {
+                    if (material) {
+                        material.wireframe = enabled;
+                        material.needsUpdate = true;
+                    }
+                });
+            });
+        }
+
+        window.setWireframe = (enabled) => {
+            wireframe = Boolean(enabled);
+            applyWireframe(wireframe);
+        };
+
+        window.resetCamera = () => {
+            if (currentModel) {
+                fitCamera(currentModel);
+            }
+        };
+
+        window.loadModel = (url) => {
+            const requestId = ++lastRequest;
+
+            setMessage("Carregando modelo 3D...");
+
+            loader.load(
+                url,
+                (gltf) => {
+                    if (requestId !== lastRequest) {
+                        disposeModel(gltf.scene);
+                        return;
+                    }
+
+                    if (currentModel) {
+                        scene.remove(currentModel);
+                        disposeModel(currentModel);
+                    }
+
+                    currentModel = gltf.scene;
+                    scene.add(currentModel);
+
+                    applyWireframe(wireframe);
+                    fitCamera(currentModel);
+
+                    setMessage(
+                        "Botão esquerdo: girar | " +
+                        "Roda: zoom | " +
+                        "Botão direito: mover"
+                    );
+                },
+                undefined,
+                (error) => {
+                    if (requestId !== lastRequest) return;
+
+                    console.error(error);
+                    setMessage(
+                        "Erro ao carregar GLB. " +
+                        "Verifique o arquivo e os logs."
+                    );
+                }
+            );
+        };
+
+        function resize() {
+            const width = Math.max(viewport.clientWidth, 1);
+            const height = Math.max(viewport.clientHeight, 1);
+
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(width, height, false);
+        }
+
+        const resizeObserver = new ResizeObserver(resize);
+        resizeObserver.observe(viewport);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        resize();
+        animate();
+
+        window.viewerReady = true;
+        console.log("[AssetFactory] Three.js pronto.");
+    </script>
+</body>
+</html>
