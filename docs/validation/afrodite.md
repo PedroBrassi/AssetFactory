@@ -37,12 +37,26 @@ Há instalação local suficiente para tentar iniciar o Hunyuan. A disponibilida
 o carregamento dos modelos e a memória suficiente durante a geração ainda não foram comprovados.
 Nenhum servidor foi iniciado, nenhuma geração foi enviada e nenhum modelo ou resultado existente foi alterado nesta etapa.
 
-## Próxima etapa — inicialização controlada
+## Etapa 3 — inicialização e contrato da API
+
+- Hunyuan multiview iniciado com a configuração central existente: perfil 5 e porta 8080.
+- ComfyUI sem porta em escuta e sem processo identificado na GPU antes da inicialização.
+- Variáveis `HF_HUB_OFFLINE=1` e `TRANSFORMERS_OFFLINE=1` usadas nesta execução para resolver os modelos do cache local.
+- Log confirmou a carga do checkpoint multiview `model.fp16.safetensors` e o registro dos componentes de geometria e textura pelo mmgp.
+- `GET /gradio_api/info` retornou HTTP 200. O endpoint `/generation_all` apresentou os 13 parâmetros esperados pelo `MeshAgent` e cinco retornos.
+- Na leitura após a carga, a GPU tinha 1511 MiB ocupados e 6508 MiB livres no total do sistema. Essa leitura em repouso não demonstra memória suficiente durante a geração.
+- Avisos observados: Triton ausente, VAE de pintura sem arquivo safetensors com fallback de serialização e divergência de classe declarada do UNet. Não impediram a inicialização; funcionamento de geração e texturização ainda precisa ser testado.
+- Nenhuma chamada de geração foi enviada. O servidor iniciado nesta validação foi encerrado após a checagem e a porta 8080 deixou de ter escuta, liberando seus recursos.
+- Log local, ignorado pelo Git: `logs/validation_hunyuan_20261114.log`.
+
+Resultado: **inicialização e contrato da API validados**. Não foi necessário alterar código, dependências ou modelos. Este registro não aprova a candidata nem valida um modelo 3D novo.
+
+## Próxima etapa — reconstrução de teste
 
 1. Atualizar a leitura de VRAM e confirmar que o ComfyUI continua encerrado.
-2. Iniciar o Hunyuan multiview pelo controle existente e verificar a API `/generation_all`.
+2. Iniciar novamente o Hunyuan multiview pelo controle existente e confirmar a disponibilidade da API `/generation_all`.
 3. Revisar o aviso lateral e aprovar a candidata. A aprovação deve criar outro ativo, preservando a exportação da origem.
-4. Executar a primeira reconstrução nesse novo ativo em uma etapa posterior; registrar parâmetros, duração, resultado e eventuais erros.
+4. Executar a primeira reconstrução nesse novo ativo; registrar parâmetros, duração, resultado e eventuais erros.
 
 A otimização Blender e a conferência no Godot virão após a revisão do novo modelo.
 Não há resultado de reconstrução novo validado neste registro.
