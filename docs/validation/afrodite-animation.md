@@ -163,3 +163,28 @@ As interseções são pares de triângulos entre 2.940 faces da parte inferior d
 As oito poses do diagnóstico foram verificadas no arquivo salvo. Os trinta testes anteriores de cotovelo, ombro e joelho também passaram nessa cópia; esse resultado não valida os novos movimentos de coxa.
 
 Não é um ciclo de caminhada: ainda não há IK, contato dos pés, deslocamento do corpo ou simulação/colisão de tecido.
+
+## Correção de pesos da coxa e do quadril
+
+Cópia atual: `output/afrodite_referencia/animation_audit/thigh_refined_20261114_01/thigh_test.blend`. Os quadros 150 a 300 preservam as poses de diagnóstico; 210 é a coxa direita à frente e 300 combina coxa direita e joelho.
+
+`scripts/blender_refine_afrodite_thigh.py` resolve uma transição harmônica dos pesos em um grafo temporário da malha, com posições coincidentes unidas apenas para o cálculo. As duas pernas abaixo de 31% da altura servem de limites, a roupa nessa seção permanece sem influência de coxa e a transição ao quadril termina a 48% da altura. A solução convergiu em 2.992 iterações, com variação máxima inferior a 0,000001. A geometria real, faces, UVs e os pesos de braço, antebraço, mão, canela e pé foram preservados.
+
+| Pose | Maior razão antes | Maior razão depois | Pares de interseção antes → depois |
+| --- | --- | --- | --- |
+| Coxa esquerda à frente | 27,84× | 1,47× | 0 → 71 |
+| Coxa esquerda atrás | 21,05× | 1,53× | 0 → 147 |
+| Coxa direita à frente | 39,73× | 1,44× | 0 → 3 |
+| Coxa direita atrás | 30,30× | 1,72× | 118 → 333 |
+| Coxa e joelho esquerdos | 27,84× | 1,64× | 73 → 62 |
+| Coxa e joelho direitos | 39,73× | 1,64× | 175 → 3 |
+
+As seis poses deixaram de apresentar arestas com comprimento superior a 3× o repouso. A parte superior do corpo ficou estável, com deslocamento máximo inferior a 0,000001 unidade na região verificada.
+
+**A correção é de pesos, não de colisão da roupa.** A amostragem de interseções aumentou em algumas poses, sobretudo na coxa direita para trás. São contagens de pares de triângulos, não volume penetrado; imagens e relatório foram preservados para a revisão. O conjunto perna/saia continua sem aprovação para caminhada ou jogo.
+
+`tests/blender/check_afrodite_thigh_refinement.py` reabre a cópia e confere as oito poses, métricas reproduzíveis, movimento efetivo das pernas, estabilidade da parte superior do corpo, pesos normalizados e grupos preservados, geometria/faces/UVs e hashes das fontes até o GLB. Essa verificação e os trinta testes anteriores de cotovelo, ombro e joelho passaram na nova cópia.
+
+Para repetir, execute o script de correção no Blender com `diagnostico.blend pasta_nova` após `--`. Execute a verificação com `diagnostico.blend corrigido.blend`. Use `--python-exit-code 1` para sinalizar falhas.
+
+Próxima etapa: preparar controles próprios para os painéis da saia e testar seu afastamento da perna nas poses já registradas, antes de criar a caminhada.
