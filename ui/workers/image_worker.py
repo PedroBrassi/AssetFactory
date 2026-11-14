@@ -19,7 +19,7 @@ class ImageGenerationWorker(QThread):
         try:
             agent = ImageAgent()
 
-            seed = uuid.uuid4().int % (2**53)
+            seed = agent.settings.image["seed"]
 
             path = agent.generate(
                 name=self.name,

@@ -1,3 +1,4 @@
+from services.settings import get_settings
 
 import json
 import mimetypes
@@ -15,9 +16,9 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 
-COMFY_URL = "http://127.0.0.1:8188"
+COMFY_URL = get_settings().comfy_url
 
-UPSCALE_MODEL = "RealESRGAN_x4plus.pth"
+UPSCALE_MODEL = get_settings().models["upscaler"]
 
 
 class ImageEnhancementAgent:

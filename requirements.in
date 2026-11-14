@@ -1,0 +1,10 @@
+# Dependências diretas. O instalador usa o lock com todas as versões e hashes.
+PySide6==6.12.0
+Pillow==12.3.0
+rembg[cpu]==2.0.69
+gradio_client==1.14.0
+requests==2.34.2
+PyYAML==6.0.3
+huggingface_hub==1.33.0
+numpy==2.2.6
+scipy==1.15.3

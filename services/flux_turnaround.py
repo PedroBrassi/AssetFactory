@@ -1,4 +1,4 @@
-﻿import copy
+from services.settings import get_settings
 import json
 import uuid
 from pathlib import Path
@@ -6,7 +6,6 @@ from pathlib import Path
 from agents.image_agent import ROOT, ImageAgent
 
 
-WORKFLOW_PATH = ROOT / "workflows" / "turnaround_edit_api.json"
 VALID_VIEWS = ("back", "left", "right")
 
 
@@ -15,15 +14,17 @@ class FluxTurnaroundService:
 
     def __init__(self, image_agent=None):
         self.agent = image_agent or ImageAgent()
+        self.settings = self.agent.settings
 
     def build_workflow(self, reference_filename, prompt, seed):
-        if not WORKFLOW_PATH.is_file():
-            raise FileNotFoundError(WORKFLOW_PATH)
+        workflow_path = self.settings.workflow_path("turnaround")
+        if not workflow_path.is_file():
+            raise FileNotFoundError(workflow_path)
 
         workflow = json.loads(
-            WORKFLOW_PATH.read_text(encoding="utf-8-sig")
+            workflow_path.read_text(encoding="utf-8-sig")
         )
-        workflow = copy.deepcopy(workflow)
+        workflow = self.settings.workflow_models(workflow, "turnaround")
 
         workflow["28"]["inputs"]["value"] = prompt
         workflow["133"]["inputs"]["image"] = reference_filename
@@ -33,8 +34,8 @@ class FluxTurnaroundService:
         )
 
         sampler = workflow["128:107"]["inputs"]
-        sampler["steps"] = 16
-        sampler["cfg"] = 1.0
+        sampler["steps"] = self.settings.data["flux"]["steps"]
+        sampler["cfg"] = self.settings.data["flux"]["cfg"]
         sampler["seed"] = int(seed)
 
         return workflow

@@ -1,13 +1,13 @@
-﻿from pathlib import Path
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from services.settings import get_settings
+from pathlib import Path
 import shutil
 
 root = Path(__file__).resolve().parent.parent
 
-app = (
-    root / "tools" / "Hunyuan3D" /
-    "Hunyuan3D2_WinPortable" / "Hunyuan3D-2" /
-    "gradio_app.py"
-)
+app = get_settings().hunyuan_app
 
 backup = app.with_name("gradio_app.py.backup_meshagent")
 

@@ -1,4 +1,5 @@
-﻿
+from services.settings import get_settings
+
 import json
 import re
 import shutil
@@ -24,8 +25,8 @@ ALLOWED_RESOLUTIONS = (256, 384)
 
 
 class MeshAgent:
-    def __init__(self, url="http://127.0.0.1:8080"):
-        self.url = url
+    def __init__(self, url=None):
+        self.url = url or get_settings().hunyuan_url
         self.client = None
 
     def connect(self):

@@ -1,3 +1,4 @@
+from services.settings import get_settings
 
 import json
 import sys
@@ -16,8 +17,8 @@ from ui.widgets.circular_progress import CircularProgress
 from ui.widgets.server_lifecycle import shutdown_server, resume_status_monitor, log_output
 
 
-HUNYUAN_URL = "http://127.0.0.1:8080/gradio_api/info"
-COMFY_URL = "http://127.0.0.1:8188/system_stats"
+HUNYUAN_URL = get_settings().hunyuan_url + "/gradio_api/info"
+COMFY_URL = get_settings().comfy_url + "/system_stats"
 
 
 def api_available(url, expected_key=None):
@@ -178,7 +179,7 @@ class HunyuanControl(QWidget):
             return
 
         script = ROOT / "scripts" / "iniciar_hunyuan_mv.py"
-        python = ROOT / ".venv" / "Scripts" / "python.exe"
+        python = get_settings().app_python
 
         if not script.is_file() or not python.is_file():
             self._show_error("Inicializador não encontrado.")

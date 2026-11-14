@@ -1,4 +1,8 @@
 from __future__ import annotations
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from services.settings import get_settings
 
 import json
 import shutil
@@ -58,7 +62,7 @@ def main():
             raise FileNotFoundError(f"Arquivo nao encontrado: {path}")
 
     print("=== CONECTANDO AO HUNYUAN3D-2MV ===")
-    client = Client("http://127.0.0.1:8080/")
+    client = Client(get_settings().hunyuan_url)
 
     print("[OK] Servidor conectado.")
     print("=== INICIANDO RECONSTRUCAO 3D ===")

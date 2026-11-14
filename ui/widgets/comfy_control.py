@@ -1,3 +1,4 @@
+from services.settings import get_settings
 
 import json
 import sys
@@ -16,7 +17,7 @@ from ui.widgets.circular_progress import CircularProgress
 from ui.widgets.server_lifecycle import shutdown_server, resume_status_monitor, log_output
 
 
-COMFY_URL = "http://127.0.0.1:8188/system_stats"
+COMFY_URL = get_settings().comfy_url + "/system_stats"
 
 
 class ComfyStatusWorker(QThread):
@@ -193,7 +194,7 @@ class ComfyControl(QWidget):
             ROOT / "scripts" / "iniciar_comfyui.py"
         )
         python = (
-            ROOT / ".venv" / "Scripts" / "python.exe"
+            get_settings().app_python
         )
 
         if not script.is_file() or not python.is_file():

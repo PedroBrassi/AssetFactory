@@ -1,13 +1,12 @@
-﻿import json
+from services.settings import find_blender
+import json
 import subprocess
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
 
-BLENDER = Path(
-    r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
-)
+
 
 
 class QualityAgent:
@@ -16,7 +15,7 @@ class QualityAgent:
         script = ROOT / "scripts" / "blender_diagnostic.py"
 
         command = [
-            str(BLENDER),
+            str(find_blender()),
             "--background",
             "--factory-startup",
             "--python",

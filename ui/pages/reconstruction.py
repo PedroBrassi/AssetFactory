@@ -22,6 +22,8 @@ from agents.mesh_agent import OUTPUT_DIR
 from ui.widgets.hunyuan_control import HunyuanControl
 from ui.widgets.glb_viewer import GLBViewer
 from ui.workers.mesh_worker import MeshGenerationWorker
+from ui.theme import action
+from ui.widgets.page_layout import AdaptiveRow
 
 
 IMAGE_FILTER = "Imagens (*.png *.jpg *.jpeg *.webp)"
@@ -61,14 +63,13 @@ class ReconstructionPage(QWidget):
         scroll.setFrameShape(QFrame.NoFrame)
 
         page = QWidget()
+        page.setObjectName("scrollContent")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setContentsMargins(0, 0, 10, 0)
         layout.setSpacing(16)
 
         title = QLabel("Reconstrução 3D")
-        title.setStyleSheet(
-            "font-size: 25px; font-weight: 700;"
-        )
+        title.setObjectName("pageTitle")
 
         description = QLabel(
             "Gere modelos tridimensionais usando "
@@ -110,7 +111,7 @@ class ReconstructionPage(QWidget):
         # Imagens e visualizador
         # ==================================
 
-        content_layout = QHBoxLayout()
+        content_layout = AdaptiveRow(page, breakpoint=820)
         content_layout.setSpacing(14)
 
         reference_card = self._create_card()
@@ -380,6 +381,7 @@ class ReconstructionPage(QWidget):
             "Gerar modelo 3D"
         )
         self.generate_button.setMinimumHeight(36)
+        action(self.generate_button, tooltip="Reconstruir usando as imagens e a qualidade selecionadas.")
         self.generate_button.clicked.connect(
             self.start_generation
         )

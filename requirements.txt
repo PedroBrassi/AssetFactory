@@ -1,0 +1,4 @@
+# Ambiente da aplicação: Windows x64 / CPython 3.10.
+--only-binary=:all:
+--require-hashes
+-r requirements-windows-py310.lock

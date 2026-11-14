@@ -1,0 +1,62 @@
+{
+  "application": {
+    "python": null
+  },
+  "comfyui": {
+    "root": "tools/ComfyUI",
+    "app_dir": null,
+    "python": null,
+    "host": "127.0.0.1",
+    "port": 8188,
+    "low_vram": true
+  },
+  "hunyuan": {
+    "root": "tools/Hunyuan3D/Hunyuan3D2_WinPortable",
+    "app": null,
+    "python": null,
+    "cache": null,
+    "rasterizer": null,
+    "host": "127.0.0.1",
+    "port": 8080,
+    "profile": 5
+  },
+  "blender": {
+    "executable": null,
+    "installation_dir": "C:/Program Files/Blender Foundation"
+  },
+  "image": {
+    "width": 768,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 6.0,
+    "sampler": "dpmpp_2m",
+    "scheduler": "karras",
+    "seed": -1,
+    "batch_size": 1,
+    "negative_prompt": "low quality, blurry, deformed, bad anatomy, extra limbs, cropped, watermark, text, signature, duplicate body parts"
+  },
+  "flux": {
+    "steps": 16,
+    "cfg": 1.0
+  },
+  "models": {
+    "sdxl_checkpoint": "juggernautXL_v8Rundiffusion.safetensors",
+    "ipadapter": "ip-adapter-plus_sdxl_vit-h.safetensors",
+    "clip_vision": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+    "flux_unet": "flux3-image-klein-int8-convrot.safetensors",
+    "flux_text_encoder": "qwen3vl_4b_int8_convrot.safetensors",
+    "flux_vae": "flux2-vae.safetensors",
+    "flux_upsampler": "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+    "upscaler": "RealESRGAN_x4plus.pth"
+  },
+  "workflows": {
+    "preview": "workflows/preview_api.json",
+    "turnaround": "workflows/turnaround_edit_api.json"
+  },
+  "gpu": {
+    "nvidia_smi": null,
+    "poll_interval_ms": 5000,
+    "warning_percent": 90,
+    "minimum_free_mib": 1024
+  }
+}

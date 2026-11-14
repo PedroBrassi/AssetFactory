@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QWidget,
+    QSizePolicy,
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
@@ -18,6 +19,8 @@ from agents.image_agent import ROOT
 from services.pipeline_manager import PipelineManager
 from services.turnaround_session import TurnaroundSession
 from ui.workers.preparation_worker import PreparationWorker
+from ui.theme import action
+from ui.widgets.page_layout import AdaptiveRow, scrollable_layout
 
 
 class NormalizationPage(QWidget):
@@ -34,13 +37,10 @@ class NormalizationPage(QWidget):
         self._build_ui()
 
     def _build_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(14)
+        layout, content = scrollable_layout(self)
 
         title = QLabel("Normalização de imagens")
-        title.setStyleSheet(
-            "font-size: 26px; font-weight: 700;"
-        )
+        title.setObjectName("pageTitle")
         layout.addWidget(title)
 
         self.asset_label = QLabel(
@@ -53,6 +53,7 @@ class NormalizationPage(QWidget):
             "e prepara as vistas para o Hunyuan3D."
         )
         description.setWordWrap(True)
+        description.setObjectName("pageDescription")
         layout.addWidget(description)
 
         self.sources_label = QLabel(
@@ -65,12 +66,10 @@ class NormalizationPage(QWidget):
             "A composição das imagens aparecerá aqui."
         )
         self.preview.setAlignment(Qt.AlignCenter)
-        self.preview.setMinimumHeight(280)
-        self.preview.setStyleSheet(
-            "background-color: #171D27;"
-            "border: 1px solid #344153;"
-            "border-radius: 10px;"
-        )
+        self.preview.setMinimumHeight(260)
+        self.preview.setObjectName("imagePreview")
+        self.preview.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
+        self.preview.setWordWrap(True)
         layout.addWidget(self.preview, 1)
 
         self.preview_pixmap = None
@@ -84,7 +83,7 @@ class NormalizationPage(QWidget):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
 
-        buttons = QHBoxLayout()
+        buttons = AdaptiveRow(content)
 
         self.prepare_button = QPushButton(
             "Preparar imagens"
@@ -93,6 +92,8 @@ class NormalizationPage(QWidget):
         self.approve_button = QPushButton(
             "Aprovar e enviar à reconstrução"
         )
+        action(self.prepare_button)
+        action(self.approve_button, "approve")
 
         buttons.addWidget(self.prepare_button)
         buttons.addWidget(self.approve_button)

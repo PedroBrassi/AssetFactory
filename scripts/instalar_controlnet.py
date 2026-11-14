@@ -1,12 +1,15 @@
-﻿from pathlib import Path
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from services.settings import get_settings
+from pathlib import Path
 from huggingface_hub import hf_hub_download
 import shutil
 
 root = Path(__file__).resolve().parent.parent
 
 destination = (
-    root / "tools" / "ComfyUI" / "ComfyUI" /
-    "models" / "controlnet" /
+    get_settings().comfy_app / "models" / "controlnet" /
     "control-lora-openposeXL2-rank256.safetensors"
 )
 

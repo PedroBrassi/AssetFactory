@@ -1,4 +1,5 @@
-﻿import json
+from services.settings import get_settings
+import json
 import time
 import uuid
 import shutil
@@ -8,15 +9,14 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config" / "image_generation.json"
 
 class ImageAgent:
-    def __init__(self):
-        self.config = json.loads(
-            CONFIG_PATH.read_text(encoding="utf-8-sig")
-        )
-        self.url = self.config["server_url"].rstrip("/")
-        self.comfy_root = ROOT / "tools" / "ComfyUI" / "ComfyUI"
+    def __init__(self, settings=None):
+        self.settings = settings or get_settings()
+        self.config = {"server_url": self.settings.comfy_url,
+                       **{"default_" + key: value for key, value in self.settings.image.items()}}
+        self.url = self.settings.comfy_url
+        self.comfy_root = self.settings.comfy_app
         self.comfy_input = self.comfy_root / "input"
 
     def request_json(self, endpoint, data=None):
@@ -109,12 +109,15 @@ class ImageAgent:
 
         destination.write_bytes(content)
 
-    def generate(self, name, prompt, negative=None, seed=1234):
+    def generate(self, name, prompt, negative=None, seed=None):
+        seed = self.settings.image["seed"] if seed is None else seed
+        if seed == -1:
+            seed = uuid.uuid4().int % (2**53)
         self._validate_name(name)
         folder = self._output_folder(name)
 
         negative = negative or self.config["default_negative_prompt"]
-        checkpoint = "juggernautXL_v8Rundiffusion.safetensors"
+        checkpoint = self.settings.models["sdxl_checkpoint"]
 
         workflow = {
             "4": {
@@ -124,9 +127,9 @@ class ImageAgent:
             "5": {
                 "class_type": "EmptyLatentImage",
                 "inputs": {
-                    "width": 768,
-                    "height": 1024,
-                    "batch_size": 1
+                    "width": self.settings.image["width"],
+                    "height": self.settings.image["height"],
+                    "batch_size": self.settings.image["batch_size"]
                 }
             },
             "6": {
@@ -145,10 +148,10 @@ class ImageAgent:
                     "negative": ["7", 0],
                     "latent_image": ["5", 0],
                     "seed": seed,
-                    "steps": 25,
-                    "cfg": 6.0,
-                    "sampler_name": "dpmpp_2m",
-                    "scheduler": "karras",
+                    "steps": self.settings.image["steps"],
+                    "cfg": self.settings.image["cfg"],
+                    "sampler_name": self.settings.image["sampler"],
+                    "scheduler": self.settings.image["scheduler"],
                     "denoise": 1.0
                 }
             },
@@ -223,7 +226,7 @@ class ImageAgent:
         negative_prompt,
         seed
     ):
-        checkpoint = "juggernautXL_v8Rundiffusion.safetensors"
+        checkpoint = self.settings.models["sdxl_checkpoint"]
 
         return {
             "1": {
@@ -235,13 +238,13 @@ class ImageAgent:
             "2": {
                 "class_type": "CLIPVisionLoader",
                 "inputs": {
-                    "clip_name": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+                    "clip_name": self.settings.models["clip_vision"]
                 }
             },
             "3": {
                 "class_type": "IPAdapterModelLoader",
                 "inputs": {
-                    "ipadapter_file": "ip-adapter-plus_sdxl_vit-h.safetensors"
+                    "ipadapter_file": self.settings.models["ipadapter"]
                 }
             },
             "4": {
@@ -268,9 +271,9 @@ class ImageAgent:
             "6": {
                 "class_type": "EmptyLatentImage",
                 "inputs": {
-                    "width": 768,
-                    "height": 1024,
-                    "batch_size": 1
+                    "width": self.settings.image["width"],
+                    "height": self.settings.image["height"],
+                    "batch_size": self.settings.image["batch_size"]
                 }
             },
             "7": {
@@ -295,10 +298,10 @@ class ImageAgent:
                     "negative": ["8", 0],
                     "latent_image": ["6", 0],
                     "seed": seed,
-                    "steps": 25,
-                    "cfg": 6.0,
-                    "sampler_name": "dpmpp_2m",
-                    "scheduler": "karras",
+                    "steps": self.settings.image["steps"],
+                    "cfg": self.settings.image["cfg"],
+                    "sampler_name": self.settings.image["sampler"],
+                    "scheduler": self.settings.image["scheduler"],
                     "denoise": 1.0
                 }
             },
@@ -318,7 +321,10 @@ class ImageAgent:
             }
         }
 
-    def generate_multiview(self, name, seed=1234):
+    def generate_multiview(self, name, seed=None):
+        seed = self.settings.image["seed"] if seed is None else seed
+        if seed == -1:
+            seed = uuid.uuid4().int % (2**53)
         self._validate_name(name)
         folder = self._output_folder(name)
         base_path = folder / "base.png"

@@ -1,3 +1,4 @@
+from services.settings import find_blender as configured_blender
 import json
 import os
 import re
@@ -15,10 +16,6 @@ OPTIMIZER_SCRIPT = (
     ROOT / "scripts" / "blender_optimize_mesh.py"
 )
 
-BLENDER_INSTALL_DIR = Path(
-    r"C:\Program Files\Blender Foundation"
-)
-
 QUALITY_PROFILES = {
     "conservador": 0.90,
     "equilibrado": 0.70,
@@ -27,56 +24,7 @@ QUALITY_PROFILES = {
 
 
 def find_blender():
-    """
-    Localiza automaticamente o executável do Blender.
-
-    Prioriza a instalação mais recente encontrada
-    em Program Files.
-    """
-
-    candidates = []
-
-    if BLENDER_INSTALL_DIR.is_dir():
-        candidates.extend(
-            BLENDER_INSTALL_DIR.glob(
-                "Blender */blender.exe"
-            )
-        )
-
-    def version_key(path):
-        match = re.search(
-            r"Blender\s+(\d+)\.(\d+)",
-            str(path.parent),
-            flags=re.IGNORECASE,
-        )
-
-        if match:
-            return (
-                int(match.group(1)),
-                int(match.group(2)),
-            )
-
-        return (0, 0)
-
-    candidates.sort(
-        key=version_key,
-        reverse=True,
-    )
-
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate.resolve()
-
-    # Alternativa: Blender disponível no PATH.
-    executable = shutil.which("blender")
-
-    if executable:
-        return Path(executable).resolve()
-
-    raise FileNotFoundError(
-        "Blender não encontrado. "
-        "Verifique a instalação ou o PATH."
-    )
+    return configured_blender()
 
 
 class OptimizationWorker(QThread):

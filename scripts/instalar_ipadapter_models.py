@@ -1,10 +1,14 @@
-﻿import hashlib
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from services.settings import get_settings
+import hashlib
 import shutil
 from pathlib import Path
 from huggingface_hub import hf_hub_download
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS = ROOT / "tools" / "ComfyUI" / "ComfyUI" / "models"
+MODELS = get_settings().comfy_app / "models"
 STAGING = MODELS / "_downloads_ipadapter"
 
 files = [

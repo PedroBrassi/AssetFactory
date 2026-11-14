@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QStackedWidget,
     QVBoxLayout,
@@ -16,12 +17,17 @@ from PySide6.QtWidgets import (
 )
 
 from PySide6.QtCore import QSettings, QTimer, Qt
+from PySide6.QtGui import QKeySequence, QShortcut
+from ui.theme import apply_theme
 from ui.pages.dashboard import DashboardPage
 from ui.pages.image_generation import ImageGenerationPage
 from ui.pages.reconstruction import ReconstructionPage
 from ui.pages.optimization import OptimizationPage
 from ui.pages.perspectives import PerspectivesPage
 from ui.pages.normalization import NormalizationPage
+from ui.pages.diagnostics import DiagnosticsPage
+from ui.pages.gpu import GpuPage, memory_text
+from ui.workers.gpu_monitor import GpuMonitor
 
 from services.pipeline_manager import PipelineManager
 from pathlib import Path
@@ -32,7 +38,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("AssetFactory")
-        self.resize(1180, 760)
+        self.resize(1360, 860)
         self.setMinimumSize(900, 600)
 
         # Inicializar os serviços antes da interface.
@@ -61,17 +67,24 @@ class MainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(240)
+        sidebar.setFixedWidth(220)
 
         sidebar_layout = QVBoxLayout(sidebar)
         sidebar_layout.setContentsMargins(18, 24, 18, 24)
-        sidebar_layout.setSpacing(18)
+        sidebar_layout.setSpacing(14)
 
-        logo = QLabel("ASSETFACTORY")
+        brand_mark = QLabel("AF")
+        brand_mark.setObjectName("brandMark")
+        brand_mark.setAlignment(Qt.AlignCenter)
+        brand_mark.setFixedSize(42, 42)
+        self.brand_mark = brand_mark
+        sidebar_layout.addWidget(brand_mark)
+
+        logo = QLabel("AssetFactory")
         logo.setObjectName("logo")
         sidebar_layout.addWidget(logo)
 
-        subtitle = QLabel("Asset Production Studio")
+        subtitle = QLabel("ESTÚDIO DE ASSETS 3D")
         subtitle.setObjectName("subtitle")
         sidebar_layout.addWidget(subtitle)
 
@@ -86,10 +99,42 @@ class MainWindow(QMainWindow):
             "Reconstrução 3D",
             "Otimização",
             "Diagnóstico",
+            "GPU e VRAM",
         ]
 
-        self.navigation.addItems(page_names)
+        navigation_labels = [
+            "Visão geral", "01   Gerar imagem", "02   Perspectivas",
+            "03   Preparar imagens", "04   Reconstrução 3D",
+            "05   Otimizar e exportar", "Diagnóstico", "GPU e VRAM",
+        ]
+        self._page_hints = [
+            "Acompanhe o ambiente e acesse as etapas de produção.",
+            "Gere uma referência e aprove a imagem antes de continuar.",
+            "Gere e aprove cada vista do seu ativo.",
+            "Revise o fundo e o enquadramento antes da reconstrução.",
+            "Transforme as imagens preparadas em um modelo 3D.",
+            "Compare, aprove e exporte o modelo para Godot 4.",
+            "Confira as dependências sem iniciar os servidores.",
+            "Confira a VRAM livre e os processos antes de iniciar uma geração.",
+        ]
+        for index, text in enumerate(navigation_labels):
+            item = QListWidgetItem(text)
+            item.setToolTip(f"{self._page_hints[index]} (Ctrl+{index + 1})")
+            self.navigation.addItem(item)
+        self.navigation.setAccessibleName("Etapas de produção")
         sidebar_layout.addWidget(self.navigation)
+
+        sidebar_footer = QLabel("PRODUÇÃO LOCAL  /  GODOT 4")
+        sidebar_footer.setObjectName("eyebrow")
+        sidebar_layout.addWidget(sidebar_footer)
+        sidebar_hint = QLabel("Do conceito ao GLB,\ncom revisão em cada etapa.")
+        sidebar_hint.setObjectName("sidebarHint")
+        sidebar_hint.setWordWrap(True)
+        sidebar_layout.addWidget(sidebar_hint)
+        shortcuts_hint = QLabel("Ctrl + 1–8 para navegar")
+        shortcuts_hint.setObjectName("sidebarHint")
+        sidebar_layout.addWidget(shortcuts_hint)
+        self.sidebar_footer_labels = (sidebar_footer, sidebar_hint, shortcuts_hint)
 
         # ==================================
         # Conteúdo principal
@@ -99,27 +144,33 @@ class MainWindow(QMainWindow):
         content.setObjectName("content")
 
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(36, 30, 36, 30)
+        content_layout.setContentsMargins(28, 24, 24, 24)
+        content_layout.setSpacing(22)
 
         # ==================================
         # Gerenciamento de ativos
         # ==================================
 
-        asset_toolbar = QHBoxLayout()
+        asset_frame = QFrame()
+        asset_frame.setObjectName("assetToolbar")
+        asset_toolbar = QHBoxLayout(asset_frame)
+        asset_toolbar.setContentsMargins(16, 12, 16, 12)
         asset_toolbar.setSpacing(12)
 
-        asset_label = QLabel("Ativo atual:")
-        asset_label.setStyleSheet(
-            "color: #ADB9CA; font-weight: 600;"
-        )
+        asset_label = QLabel("PROJETO ATUAL")
+        asset_label.setObjectName("eyebrow")
 
         self.asset_selector = QComboBox()
-        self.asset_selector.setMinimumWidth(260)
+        self.asset_selector.setMinimumWidth(140)
         self.asset_selector.setMinimumHeight(34)
+        self.asset_selector.setPlaceholderText("Comece em Gerar imagem")
+        self.asset_selector.setAccessibleName("Ativo atual")
+        self.asset_selector.setToolTip("Selecione um projeto local para retomar o trabalho.")
 
         self.refresh_assets_button = QPushButton(
-            "Atualizar projetos"
+            "Atualizar"
         )
+        self.refresh_assets_button.setToolTip("Atualizar a lista de projetos locais.")
 
         self.refresh_assets_button.clicked.connect(
             self.refresh_assets
@@ -129,7 +180,7 @@ class MainWindow(QMainWindow):
         asset_toolbar.addWidget(self.asset_selector, 1)
         asset_toolbar.addWidget(self.refresh_assets_button)
 
-        content_layout.addLayout(asset_toolbar)
+        content_layout.addWidget(asset_frame)
 
 
         self.pages = QStackedWidget()
@@ -138,6 +189,7 @@ class MainWindow(QMainWindow):
         for page_name in page_names:
             if page_name == "Visão geral":
                 page = DashboardPage()
+                page.navigate_requested.connect(self.navigation.setCurrentRow)
 
             elif page_name == "Gerar imagem":
                 page = ImageGenerationPage()
@@ -159,6 +211,15 @@ class MainWindow(QMainWindow):
                 page = NormalizationPage()
                 self.normalization_page = page
 
+            elif page_name == "Diagnóstico":
+                page = DiagnosticsPage()
+                self.diagnostics_page = page
+
+            elif page_name == "GPU e VRAM":
+                page = GpuPage()
+                self.gpu_page = page
+                page.navigate_requested.connect(self.navigation.setCurrentRow)
+
             else:
                 page = self._create_placeholder_page(
                     page_name
@@ -178,6 +239,12 @@ class MainWindow(QMainWindow):
         self.navigation.currentRowChanged.connect(
             self.pages.setCurrentIndex
         )
+        self.navigation.currentRowChanged.connect(self._update_navigation_hint)
+        self._navigation_shortcuts = []
+        for index in range(len(page_names)):
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self)
+            shortcut.activated.connect(lambda index=index: self.navigation.setCurrentRow(index))
+            self._navigation_shortcuts.append(shortcut)
 
         self.navigation.setCurrentRow(0)
         self.reconstruction_page.model_ready.connect(
@@ -214,6 +281,33 @@ class MainWindow(QMainWindow):
             self._on_prepared_images_ready
         )
 
+        self.gpu_status_button = QPushButton("GPU: verificando…")
+        self.gpu_status_button.setAccessibleName("Abrir monitoramento de GPU e VRAM")
+        self.gpu_status_button.clicked.connect(lambda: self.navigation.setCurrentRow(7))
+        self.statusBar().addPermanentWidget(self.gpu_status_button)
+        self.gpu_monitor = GpuMonitor(self)
+        self.gpu_monitor.snapshot_ready.connect(self._on_gpu_snapshot)
+        self.gpu_monitor.busy_changed.connect(lambda busy: self.gpu_page.refresh_button.setEnabled(not busy))
+        self.gpu_page.refresh_requested.connect(self.gpu_monitor.refresh)
+        self.gpu_monitor.start()
+
+    def _on_gpu_snapshot(self, snapshot):
+        comfy = self.image_generation_page.comfy_control
+        hunyuan = self.reconstruction_page.hunyuan_control
+        advice = self.gpu_page.set_snapshot(snapshot, comfy.available or comfy.starting, hunyuan.available or hunyuan.starting)
+        if snapshot.devices:
+            device = max(snapshot.devices, key=lambda d: d.memory_percent if d.memory_percent is not None else -1)
+            utilization = f"{device.utilization:.0f}%" if device.utilization is not None else "—"
+            text = f"GPU {device.index} · VRAM {memory_text(device.used_mib)}/{memory_text(device.total_mib)} · uso {utilization}"
+        else:
+            text = "GPU · leitura indisponível"
+        if advice.level == "warning":
+            text = "Atenção · " + text
+        self.gpu_status_button.setText(text)
+        self.gpu_status_button.setToolTip(advice.text + "\nClique para ver todas as GPUs e os processos.")
+        color = "#F3CB8C" if advice.level == "warning" else "#A5F0E4" if advice.level == "ok" else "#AAB9CF"
+        self.gpu_status_button.setStyleSheet(f"padding: 3px 10px; color: {color};")
+
     def fix_initial_window_geometry(self):
         """
         Corrige a posição inicial da janela e força
@@ -231,8 +325,8 @@ class MainWindow(QMainWindow):
 
         # Mantém a janela dentro da área utilizável
         # do monitor, respeitando a barra de tarefas.
-        width = min(1180, max(600, available.width() - 40))
-        height = min(760, max(450, available.height() - 60))
+        width = min(1360, max(600, available.width() - 40))
+        height = min(860, max(450, available.height() - 60))
 
         x = available.x() + (available.width() - width) // 2
         y = available.y() + (available.height() - height) // 2
@@ -674,6 +768,18 @@ class MainWindow(QMainWindow):
             return
 
         # Só iniciar o encerramento após validar todos os trabalhos ativos.
+        diagnostics = getattr(self, "diagnostics_page", None)
+        if diagnostics is not None and diagnostics.is_busy():
+            diagnostics.cancel_checks()
+            event.ignore()
+            return
+
+        gpu_monitor = getattr(self, "gpu_monitor", None)
+        if gpu_monitor is not None and not gpu_monitor.shutdown():
+            self.statusBar().showMessage("Finalizando a leitura da GPU. Aguarde e feche novamente.")
+            event.ignore()
+            return
+
         controls = [self.image_generation_page.comfy_control]
         controls.extend(
             self.pages.widget(index).hunyuan_control
@@ -685,6 +791,8 @@ class MainWindow(QMainWindow):
                 # O fechamento foi recusado: manter a interface operacional.
                 for item in controls:
                     item.resume_status_monitor()
+                if gpu_monitor is not None:
+                    gpu_monitor.start()
                 QMessageBox.warning(
                     self,
                     "Encerramento em andamento",
@@ -699,61 +807,19 @@ class MainWindow(QMainWindow):
 
 
     def _apply_style(self):
-        self.setStyleSheet("""
-            QMainWindow, #content {
-                background-color: #10141B;
-            }
+        apply_theme(self)
 
-            #sidebar {
-                background-color: #171D27;
-                border-right: 1px solid #2A3443;
-            }
+    def _update_navigation_hint(self, index):
+        if 0 <= index < len(self._page_hints):
+            self.statusBar().showMessage(self._page_hints[index])
 
-            #logo {
-                color: #F4F6FA;
-                font-size: 21px;
-                font-weight: 800;
-            }
-
-            #subtitle {
-                color: #8593A7;
-                font-size: 12px;
-            }
-
-            #navigation {
-                background: transparent;
-                border: none;
-                color: #ADB9CA;
-                font-size: 14px;
-                outline: none;
-            }
-
-            #navigation::item {
-                padding: 14px 12px;
-                border-radius: 7px;
-            }
-
-            #navigation::item:selected {
-                background-color: #26384B;
-                color: #FFFFFF;
-            }
-
-            #navigation::item:hover {
-                background-color: #222C3A;
-            }
-
-            #pageTitle {
-                color: #F4F6FA;
-                font-size: 28px;
-                font-weight: 700;
-            }
-
-            #pageDescription {
-                color: #91A0B3;
-                font-size: 14px;
-                margin-top: 12px;
-            }
-        """)
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        compact = self.height() < 720
+        if hasattr(self, "brand_mark"):
+            self.brand_mark.setVisible(not compact)
+            for label in self.sidebar_footer_labels:
+                label.setVisible(not compact)
   
     def _on_perspectives_ready(self, name, files):
         """
@@ -943,6 +1009,7 @@ def main():
 
     window = MainWindow()
     window.show()
+    QTimer.singleShot(0, window.fix_initial_window_geometry)
 
     print(
         "[AssetFactory] Janela apresentada.",

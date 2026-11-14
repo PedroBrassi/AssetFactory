@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QWidget,
+    QSizePolicy,
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
@@ -21,6 +22,8 @@ from services.turnaround_session import (
     default_prompt,
 )
 from ui.workers.turnaround_worker import TurnaroundWorker
+from ui.theme import action
+from ui.widgets.page_layout import AdaptiveRow, scrollable_layout
 
 
 VIEW_NAMES = {
@@ -45,14 +48,16 @@ class PerspectivesPage(QWidget):
         self._setup_ui()
 
     def _setup_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
+        layout, content = scrollable_layout(self)
 
         title = QLabel("Perspectivas")
-        title.setStyleSheet(
-            "font-size: 26px; font-weight: 700;"
-        )
+        title.setObjectName("pageTitle")
         layout.addWidget(title)
+
+        description = QLabel("Gere um ângulo por vez e aprove as vistas antes de preparar as imagens.")
+        description.setObjectName("pageDescription")
+        description.setWordWrap(True)
+        layout.addWidget(description)
 
         self.asset_label = QLabel(
             "Selecione um ativo para começar."
@@ -60,6 +65,7 @@ class PerspectivesPage(QWidget):
         layout.addWidget(self.asset_label)
 
         self.view_combo = QComboBox()
+        self.view_combo.setAccessibleName("Perspectiva para gerar ou revisar")
 
         for key, label in VIEW_NAMES.items():
             self.view_combo.addItem(label, key)
@@ -67,24 +73,24 @@ class PerspectivesPage(QWidget):
         self.view_combo.currentIndexChanged.connect(
             self._refresh_view
         )
+        layout.addWidget(QLabel("Vista do ativo"))
         layout.addWidget(self.view_combo)
 
         layout.addWidget(QLabel("Prompt da perspectiva"))
 
         self.prompt_input = QTextEdit()
         self.prompt_input.setMaximumHeight(115)
+        self.prompt_input.setMinimumHeight(95)
         layout.addWidget(self.prompt_input)
 
         self.preview = QLabel(
             "Nenhuma perspectiva disponível."
         )
         self.preview.setAlignment(Qt.AlignCenter)
-        self.preview.setMinimumHeight(260)
-        self.preview.setStyleSheet(
-            "background: #171D27;"
-            "border: 1px solid #344153;"
-            "border-radius: 10px;"
-        )
+        self.preview.setMinimumHeight(240)
+        self.preview.setObjectName("imagePreview")
+        self.preview.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
+        self.preview.setWordWrap(True)
 
         layout.addWidget(self.preview, 1)
 
@@ -92,7 +98,7 @@ class PerspectivesPage(QWidget):
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
 
-        buttons = QHBoxLayout()
+        buttons = AdaptiveRow(content)
 
         self.start_button = QPushButton(
             "Iniciar sessão"
@@ -103,6 +109,8 @@ class PerspectivesPage(QWidget):
         self.approve_button = QPushButton(
             "Aprovar perspectiva"
         )
+        action(self.generate_button)
+        action(self.approve_button, "approve", "Salvar esta vista como aprovada.")
 
         buttons.addWidget(self.start_button)
         buttons.addWidget(self.generate_button)

@@ -26,6 +26,8 @@ from ui.workers.optimization_worker import (
     QUALITY_PROFILES,
 )
 from ui.workers.godot_export_worker import GodotExportWorker
+from ui.theme import action
+from ui.widgets.page_layout import AdaptiveRow
 
 
 class OptimizationPage(QWidget):
@@ -92,16 +94,14 @@ class OptimizationPage(QWidget):
         scroll.setFrameShape(QFrame.NoFrame)
 
         page = QWidget()
+        page.setObjectName("scrollContent")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setContentsMargins(0, 0, 10, 0)
         layout.setSpacing(16)
 
         # Cabeçalho
         title = QLabel("Otimização 3D")
-        title.setStyleSheet(
-            "font-size: 25px;"
-            "font-weight: 700;"
-        )
+        title.setObjectName("pageTitle")
 
         description = self._create_label(
             "Reduza a geometria no Blender, compare "
@@ -115,7 +115,7 @@ class OptimizationPage(QWidget):
         # CONFIGURAÇÕES + VISUALIZADOR
         # ======================================
 
-        content = QHBoxLayout()
+        content = AdaptiveRow(page, breakpoint=900)
         content.setSpacing(14)
 
         settings_card = self._create_card()
@@ -191,6 +191,7 @@ class OptimizationPage(QWidget):
             "Otimizar no Blender"
         )
         self.optimize_button.setMinimumHeight(36)
+        action(self.optimize_button)
         self.optimize_button.clicked.connect(
             self.start_optimization
         )
@@ -334,7 +335,7 @@ class OptimizationPage(QWidget):
         # APROVAÇÃO
         # ======================================
 
-        approval_row = QHBoxLayout()
+        approval_row = AdaptiveRow(page, breakpoint=780)
 
         self.approval_status = self._create_label(
             "Aguardando resultado."
@@ -346,6 +347,8 @@ class OptimizationPage(QWidget):
         self.reject_button = QPushButton(
             "Rejeitar otimização"
         )
+        action(self.approve_button, "approve")
+        action(self.reject_button, "danger")
 
         self.approve_button.clicked.connect(
             lambda: self._save_approval(True)
@@ -393,6 +396,7 @@ class OptimizationPage(QWidget):
         self.open_export_button = QPushButton(
             "Abrir pasta"
         )
+        action(self.export_button, tooltip="Validar e criar uma nova versão do pacote para Godot 4.")
 
         self.export_button.clicked.connect(
             self.start_godot_export

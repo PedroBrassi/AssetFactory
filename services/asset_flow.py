@@ -104,7 +104,7 @@ def new_preview():
             base = agent.generate(
                 name=name,
                 prompt=prompt,
-                seed=uuid.uuid4().int % (2**53)
+                seed=agent.settings.image["seed"]
             )
 
         use_existing = False

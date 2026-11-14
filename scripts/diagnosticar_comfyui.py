@@ -1,4 +1,8 @@
-﻿import json
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from services.settings import get_settings
+import json
 import urllib.request
 from pathlib import Path
 
@@ -9,7 +13,7 @@ def fetch_json(url):
         return json.loads(response.read().decode("utf-8"))
 
 def main():
-    base = "http://127.0.0.1:8188"
+    base = get_settings().comfy_url
 
     print("=== COMFYUI DIAGNOSTICO ===")
 

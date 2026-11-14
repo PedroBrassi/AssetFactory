@@ -6,6 +6,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QWidget,
+    QFrame,
+    QSizePolicy,
     QVBoxLayout,
     QHBoxLayout,
     QLabel,
@@ -21,6 +23,8 @@ from services.asset_flow import _save_approval
 from ui.workers.image_worker import ImageGenerationWorker
 from agents.image_agent import ImageAgent
 from ui.widgets.comfy_control import ComfyControl
+from ui.theme import action
+from ui.widgets.page_layout import AdaptiveRow, scrollable_layout
 
 class ImageGenerationPage(QWidget):
     reference_approved = Signal(str, str)
@@ -38,92 +42,83 @@ class ImageGenerationPage(QWidget):
         self._setup_ui()
 
     def _setup_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(16)
-
+        layout, content = scrollable_layout(self)
+        layout.setSpacing(12)
         title = QLabel("Gerar imagem")
-        title.setStyleSheet(
-            "color: #F4F6FA; font-size: 28px; font-weight: 700;"
-        )
+        title.setObjectName("pageTitle")
         layout.addWidget(title)
+        description = QLabel("Gere, visualize e aprove sua referência antes de criar as perspectivas.")
+        description.setObjectName("pageDescription")
+        description.setWordWrap(True)
+        layout.addWidget(description)
 
-        description = QLabel(
-            "Gere, visualize e aprove referências utilizando SDXL."
-        )
-        description.setStyleSheet("color: #91A0B3;")
+        server_card = QFrame()
+        server_card.setObjectName("panelCard")
+        server_layout = QVBoxLayout(server_card)
+        server_layout.setContentsMargins(16, 12, 16, 12)
+        server_layout.setSpacing(6)
+        server_title = QLabel("COMFYUI  /  GERAÇÃO SDXL")
+        server_title.setObjectName("sectionTitle")
+        server_layout.addWidget(server_title)
         self.comfy_control = ComfyControl()
-        layout.addWidget(self.comfy_control)
+        server_layout.addWidget(self.comfy_control)
+        layout.addWidget(server_card)
 
+        workspace = AdaptiveRow(content, breakpoint=860)
+        form = QFrame()
+        form.setObjectName("panelCard")
+        fields = QVBoxLayout(form)
+        fields.setContentsMargins(18, 16, 18, 16)
+        fields.setSpacing(10)
+        section = QLabel("DESCRIÇÃO DO ATIVO")
+        section.setObjectName("sectionTitle")
+        fields.addWidget(section)
+        fields.addWidget(QLabel("Nome do ativo"))
         self.name_input = QLineEdit()
-        self.name_input.setPlaceholderText(
-            "Nome do asset (ex.: guerreiro_grego)"
-        )
+        self.name_input.setPlaceholderText("Ex.: guerreiro_grego")
+        self.name_input.setAccessibleName("Nome do ativo")
+        self.name_input.setToolTip("Use letras sem acentos, números, hífen ou sublinhado.")
         self.name_input.textChanged.connect(self._reset_preview)
-        layout.addWidget(self.name_input)
-
+        fields.addWidget(self.name_input)
+        fields.addWidget(QLabel("Descreva sua referência"))
         self.prompt_input = QTextEdit()
-        self.prompt_input.setPlaceholderText(
-            "Descreva o personagem ou objeto..."
-        )
-        self.prompt_input.setMaximumHeight(130)
-        layout.addWidget(self.prompt_input)
+        self.prompt_input.setPlaceholderText("Aparência, materiais, pose e estilo…")
+        self.prompt_input.setAccessibleName("Descrição da referência")
+        self.prompt_input.setMinimumHeight(130)
+        fields.addWidget(self.prompt_input, 1)
+        hint = QLabel("Confira a silhueta e os detalhes da imagem antes de aprovar.")
+        hint.setObjectName("pageDescription")
+        hint.setWordWrap(True)
+        fields.addWidget(hint)
+        workspace.addWidget(form, 1)
 
-        self.preview = QLabel("Nenhuma imagem carregada")
+        self.preview = QLabel("Sua referência aparece aqui\nGere uma imagem ou carregue um resultado existente.")
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setMinimumHeight(280)
-        self.preview.setStyleSheet("""
-            background-color: #171D27;
-            border: 1px solid #2A3443;
-            border-radius: 12px;
-            color: #91A0B3;
-        """)
-        layout.addWidget(self.preview, stretch=1)
+        self.preview.setMinimumWidth(0)
+        self.preview.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
+        self.preview.setObjectName("imagePreview")
+        self.preview.setWordWrap(True)
+        workspace.addWidget(self.preview, 2)
+        layout.addLayout(workspace, 1)
 
         self.status = QLabel("Pronto para gerar.")
-        self.status.setStyleSheet(
-            "color: #91A0B3; font-size: 12px;"
-        )
+        self.status.setWordWrap(True)
+        self.status.setObjectName("pageDescription")
         layout.addWidget(self.status)
-
-        buttons = QHBoxLayout()
-        buttons.setSpacing(12)
-
+        buttons = AdaptiveRow(content)
         self.load_button = QPushButton("Carregar existente")
         self.generate_button = QPushButton("Gerar imagem")
         self.approve_button = QPushButton("Aprovar referência")
-
         self.approve_button.setEnabled(False)
-
         self.load_button.clicked.connect(self.load_existing)
         self.generate_button.clicked.connect(self.generate_image)
         self.approve_button.clicked.connect(self.approve_image)
-
-        for button in (
-            self.load_button,
-            self.generate_button,
-            self.approve_button,
-        ):
-            button.setMinimumHeight(42)
-            button.setCursor(Qt.PointingHandCursor)
-            button.setStyleSheet("""
-                QPushButton {
-                    background-color: #26384B;
-                    color: #F4F6FA;
-                    border: 1px solid #38506A;
-                    border-radius: 7px;
-                    padding: 10px;
-                }
-                QPushButton:hover {
-                    background-color: #344A62;
-                }
-                QPushButton:disabled {
-                    background-color: #1D222B;
-                    color: #657184;
-                    border-color: #2A3443;
-                }
-            """)
-            buttons.addWidget(button)
-
+        action(self.generate_button, tooltip="Gerar uma nova imagem no ComfyUI.")
+        action(self.approve_button, "approve", "Aprovar a referência e continuar para as perspectivas.")
+        for button in (self.load_button, self.generate_button, self.approve_button):
+            button.setMinimumHeight(40)
+            buttons.addWidget(button, 1)
         layout.addLayout(buttons)
 
     def _asset_paths(self, name):
