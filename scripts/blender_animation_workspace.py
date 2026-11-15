@@ -46,9 +46,15 @@ def fresh_scene(folder):
     scale=(high.z-low.z)/max_z
     center=(low+high)/2
     bpy.ops.object.mode_set(mode="EDIT")
+    # Connected endpoints share a position. Snapshot before changing parents,
+    # otherwise a child's head receives the translation/scale a second time.
+    original={b.name:(b.head.copy(),b.tail.copy(),b.use_connect) for b in meta.data.edit_bones}
+    for b in meta.data.edit_bones: b.use_connect=False
     for b in meta.data.edit_bones:
-        b.head=b.head*scale+Vector((center.x,center.y,low.z))
-        b.tail=b.tail*scale+Vector((center.x,center.y,low.z))
+        head,tail,_=original[b.name]
+        b.head=head*scale+Vector((center.x,center.y,low.z))
+        b.tail=tail*scale+Vector((center.x,center.y,low.z))
+    for b in meta.data.edit_bones: b.use_connect=original[b.name][2]
     bpy.ops.object.mode_set(mode="OBJECT")
     return objects,meta
 
