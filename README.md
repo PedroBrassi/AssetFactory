@@ -2,7 +2,7 @@
 
 Aplicação local para produzir assets 3D para Godot 4 a partir de imagens, com revisão humana entre as etapas. A interface principal usa PySide6; ComfyUI, Hunyuan3D e Blender executam o processamento externo.
 
-O fluxo integrado atual vai da geração da imagem à exportação de um GLB validado no Blender. Rigging e animação ainda não são etapas implementadas desse fluxo. A importação final no Godot precisa ser conferida manualmente.
+O fluxo principal vai da geração da imagem à exportação de um GLB estático validado no Blender. A página experimental **Animação · Rigify** cria projetos de pontos, gera rigs e exporta prévias animadas em versões separadas. A importação final no Godot precisa ser conferida manualmente.
 
 ## Fluxo de trabalho na interface
 
@@ -324,3 +324,8 @@ logs/         Logs locais
 - A otimização integrada aplica decimação e confere contagens de UVs/materiais; ela não executa automaticamente todos os scripts de reparo/auditoria disponíveis em `scripts/`.
 - O otimizador recusa malhas com armature ou shape keys. Rigging, animação e validação funcional no Godot permanecem fora do fluxo implementado.
 - Aprovação visual continua necessária: uma validação técnica bem-sucedida não garante a qualidade artística ou a adequação do asset ao jogo.
+
+
+## Animação gratuita com pontos salvos
+
+Abra **Animação · Rigify** (**Ctrl+0**) para preparar um guia humanoide no Blender. Ajuste as pontas dos ossos, confirme os pontos e gere um rig e uma prévia em GLB. O fluxo usa Blender/Rigify local, sem AccuRIG ou serviço pago; os pontos e resultados são versionados por modelo. É experimental: a prévia não garante caminhada correta, contato dos pés ou colisão da roupa. Veja o [guia de uso, persistência e limites](docs/animation-rigify.md).

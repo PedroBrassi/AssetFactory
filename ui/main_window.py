@@ -28,6 +28,7 @@ from ui.pages.normalization import NormalizationPage
 from ui.pages.diagnostics import DiagnosticsPage
 from ui.pages.gpu import GpuPage, memory_text
 from ui.pages.reference_import import ReferenceImportPage
+from ui.pages.animation import AnimationPage
 from ui.workers.gpu_monitor import GpuMonitor
 
 from services.pipeline_manager import PipelineManager
@@ -105,12 +106,14 @@ class MainWindow(QMainWindow):
             "Diagnóstico",
             "GPU e VRAM",
             "Importar referência",
+            "Animação",
         ]
 
         navigation_labels = [
             "Visão geral", "01   Gerar imagem", "02   Perspectivas",
             "03   Preparar imagens", "04   Reconstrução 3D",
             "05   Otimizar e exportar", "Diagnóstico", "GPU e VRAM", "Importar referência",
+            "Animação · Rigify",
         ]
         self._page_hints = [
             "Acompanhe o ambiente e acesse as etapas de produção.",
@@ -122,10 +125,11 @@ class MainWindow(QMainWindow):
             "Confira as dependências sem iniciar os servidores.",
             "Confira a VRAM livre e os processos antes de iniciar uma geração.",
             "Importe uma prancha e revise as vistas existentes e os acessórios.",
+            "Salve pontos de articulação e gere um rig local com Blender e Rigify.",
         ]
         for index, text in enumerate(navigation_labels):
             item = QListWidgetItem(text)
-            item.setToolTip(f"{self._page_hints[index]} (Ctrl+{index + 1})")
+            item.setToolTip(f"{self._page_hints[index]} (Ctrl+{(index + 1) % 10})")
             self.navigation.addItem(item)
         self.navigation.setAccessibleName("Etapas de produção")
         sidebar_layout.addWidget(self.navigation)
@@ -232,6 +236,10 @@ class MainWindow(QMainWindow):
                 page.asset_saved.connect(lambda name: self.refresh_assets(select_name=name))
                 page.references_approved.connect(self._on_imported_references)
 
+            elif page_name == "Animação":
+                page = AnimationPage()
+                self.animation_page = page
+
             else:
                 page = self._create_placeholder_page(
                     page_name
@@ -254,7 +262,7 @@ class MainWindow(QMainWindow):
         self.navigation.currentRowChanged.connect(self._update_navigation_hint)
         self._navigation_shortcuts = []
         for index in range(len(page_names)):
-            shortcut = QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self)
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{(index + 1) % 10}"), self)
             shortcut.activated.connect(lambda index=index: self.navigation.setCurrentRow(index))
             self._navigation_shortcuts.append(shortcut)
 
@@ -499,6 +507,7 @@ class MainWindow(QMainWindow):
             or self.optimization_page._is_running()
             or self.reference_import_page.is_busy()
             or self.normalization_page.is_busy()
+            or (getattr(self, "animation_page", None) and self.animation_page.is_busy())
         ):
             QMessageBox.warning(
                 self,
@@ -591,6 +600,7 @@ class MainWindow(QMainWindow):
             return
 
         self.reference_import_page.set_asset(name)
+        self.animation_page.set_asset(name)
 
     def _on_imported_references(self, name):
         self.refresh_assets(select_name=name)
@@ -732,6 +742,10 @@ class MainWindow(QMainWindow):
 
 
     def closeEvent(self, event):
+        if getattr(self, "animation_page", None) and self.animation_page.is_busy():
+            QMessageBox.warning(self, "Animação em andamento", "Aguarde a criação do projeto ou do rig terminar.")
+            event.ignore()
+            return
         # 1. Impedir o fechamento durante trabalhos ativos.
         for index in range(self.pages.count()):
             page = self.pages.widget(index)

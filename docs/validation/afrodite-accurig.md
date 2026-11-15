@@ -39,3 +39,10 @@ Contém cópias isoladas dos FBXs e pastas auxiliares em `input/`, `report.json`
 ## Próximo teste
 
 Recuperar o material do modelo original e avaliar este esqueleto com poses controladas, sem assumir que o clipe de caminhada foi exportado. Depois conferir a exportação/importação no Godot. O resultado é promissor como alternativa ao rig experimental, mas ainda não valida o funcionamento para outros personagens nem uma integração automática com o AssetFactory.
+
+
+## Continuação da comparação
+
+A textura original foi recuperada e a cópia ganhou poses controladas de joelho, cotovelo e ombro. O GLB reimportado preservou os 118 ossos e a imagem 2048 × 2048. Arquivos em `output/afrodite_referencia/accurig_review/textured_checks_20261115_01/`. Isso não corrige automaticamente colisões de roupa ou aprova o rig para o jogo.
+
+O fluxo gratuito e independente do AccuRIG passou a usar projetos de pontos com Blender/Rigify; veja [o guia](../animation-rigify.md).
