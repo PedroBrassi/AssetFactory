@@ -2,7 +2,7 @@
 
 Aplicação local para produzir assets 3D para Godot 4 a partir de imagens, com revisão humana entre as etapas. A interface principal usa PySide6; ComfyUI, Hunyuan3D e Blender executam o processamento externo.
 
-O fluxo principal vai da geração da imagem à exportação de um GLB estático validado no Blender. A página experimental **Animação · Rigify** cria projetos de pontos, gera rigs e exporta prévias animadas em versões separadas. A importação final no Godot precisa ser conferida manualmente.
+O fluxo principal vai da geração da imagem à exportação de um GLB estático validado no Blender. A página experimental **Animação · MIA / Rigify** permite gerar rig e pesos automaticamente com o MIA local ou ajustar pontos manualmente com Rigify. Os resultados são versionados separadamente. Veja [rig automático com MIA](docs/animation-mia.md). A importação final no Godot precisa ser conferida manualmente.
 
 ## Fluxo de trabalho na interface
 

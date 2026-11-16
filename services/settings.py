@@ -21,6 +21,8 @@ DEFAULTS = {
                 "python": None, "cache": None, "rasterizer": None,
                 "host": "127.0.0.1", "port": 8080, "profile": 5},
     "blender": {"executable": None, "installation_dir": "C:/Program Files/Blender Foundation"},
+    "mia": {"distribution": "Ubuntu-24.04", "environment": "assetfactory-mia",
+            "host": "127.0.0.1", "port": 7860, "timeout_seconds": 1200},
     "image": {"width": 768, "height": 1024, "steps": 25, "cfg": 6.0,
               "sampler": "dpmpp_2m", "scheduler": "karras", "seed": -1, "batch_size": 1,
               "negative_prompt": "low quality, blurry, deformed, bad anatomy, extra limbs, cropped, watermark, text, signature, duplicate body parts"},
@@ -117,7 +119,12 @@ def _validate(data):
         raise ConfigurationError("Altura e linha dos pés de preparação inválidas")
     if not 0 < prep["width_ratio"] < 1 or not 0 < prep["accessory_ratio"] < 1:
         raise ConfigurationError("Margens de preparação inválidas")
-    for name in ("comfyui", "hunyuan"):
+    for key in ("distribution", "environment"):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", data["mia"][key]):
+            raise ConfigurationError(f"Valor inválido para mia.{key}")
+    if not 30 <= data["mia"]["timeout_seconds"] <= 7200:
+        raise ConfigurationError("mia.timeout_seconds deve estar entre 30 e 7200")
+    for name in ("comfyui", "hunyuan", "mia"):
         if not re.fullmatch(r"[a-zA-Z0-9_.:\-]+", data[name]["host"]):
             raise ConfigurationError(f"Host inválido: {name}.host")
         if not 1 <= data[name]["port"] <= 65535:

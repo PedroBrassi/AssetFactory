@@ -113,7 +113,7 @@ class MainWindow(QMainWindow):
             "Visão geral", "01   Gerar imagem", "02   Perspectivas",
             "03   Preparar imagens", "04   Reconstrução 3D",
             "05   Otimizar e exportar", "Diagnóstico", "GPU e VRAM", "Importar referência",
-            "Animação · Rigify",
+            "Animação · MIA / Rigify",
         ]
         self._page_hints = [
             "Acompanhe o ambiente e acesse as etapas de produção.",
@@ -125,7 +125,7 @@ class MainWindow(QMainWindow):
             "Confira as dependências sem iniciar os servidores.",
             "Confira a VRAM livre e os processos antes de iniciar uma geração.",
             "Importe uma prancha e revise as vistas existentes e os acessórios.",
-            "Salve pontos de articulação e gere um rig local com Blender e Rigify.",
+            "Gere um rig automático com MIA ou ajuste os pontos com Blender e Rigify.",
         ]
         for index, text in enumerate(navigation_labels):
             item = QListWidgetItem(text)

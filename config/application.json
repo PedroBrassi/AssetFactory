@@ -10,6 +10,13 @@
     "preserve_uniform_details": true,
     "apply_enhancement": false
   },
+  "mia": {
+    "distribution": "Ubuntu-24.04",
+    "environment": "assetfactory-mia",
+    "host": "127.0.0.1",
+    "port": 7860,
+    "timeout_seconds": 1200
+  },
   "application": {
     "python": null
   },
