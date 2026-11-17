@@ -250,7 +250,7 @@ O menu de terminal continua disponível:
 .\.venv\Scripts\python.exe main.py
 ```
 
-Esse menu oferece geração/aprovação de imagem e sessões de perspectivas, mas ainda mostra a integração multiview e a otimização como pendentes. Para o fluxo integrado descrito acima, use a UI. A opção de reconstrução single-view do menu chama o mesmo `MeshAgent`; sua operação depende da API disponível no servidor externo.
+Esse menu oferece geração/aprovação de imagem, sessões de perspectivas, reconstrução a partir de uma imagem e diagnóstico de dependências. A reconstrução chama `MeshAgent` e depende da API do servidor Hunyuan. Para revisar múltiplas vistas, otimizar e exportar com Blender ou gerar animações, use a interface gráfica.
 
 ## Testes e diagnóstico
 
@@ -329,3 +329,7 @@ logs/         Logs locais
 ## Animação gratuita com pontos salvos
 
 Abra **Animação · Rigify** (**Ctrl+0**) para preparar um guia humanoide no Blender. Ajuste as pontas dos ossos, confirme os pontos e gere um rig e uma prévia em GLB. O fluxo usa Blender/Rigify local, sem AccuRIG ou serviço pago; os pontos e resultados são versionados por modelo. É experimental: a prévia não garante caminhada correta, contato dos pés ou colisão da roupa. Veja o [guia de uso, persistência e limites](docs/animation-rigify.md).
+
+## Armazenamento local
+
+O aplicativo mantém seus ativos e resultados em `output/`. Não há cópia automática para Google Drive ou pastas externas. Cópias já produzidas anteriormente permanecem preservadas. Os arquivos originais de referência também são mantidos pelo fluxo de importação.

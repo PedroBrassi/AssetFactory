@@ -173,7 +173,7 @@ class MainWindow(QMainWindow):
         self.asset_selector = QComboBox()
         self.asset_selector.setMinimumWidth(140)
         self.asset_selector.setMinimumHeight(34)
-        self.asset_selector.setPlaceholderText("Comece em Gerar imagem")
+        self.asset_selector.setPlaceholderText("Comece em Importar referência ou Gerar imagem")
         self.asset_selector.setAccessibleName("Ativo atual")
         self.asset_selector.setToolTip("Selecione um projeto local para retomar o trabalho.")
 
@@ -241,9 +241,7 @@ class MainWindow(QMainWindow):
                 self.animation_page = page
 
             else:
-                page = self._create_placeholder_page(
-                    page_name
-                )
+                raise ValueError(f"Página não implementada: {page_name}")
 
             self.pages.addWidget(page)
 
@@ -364,27 +362,6 @@ class MainWindow(QMainWindow):
             self.geometry(),
             flush=True,
         )
-
-
-    def _create_placeholder_page(self, page_name):
-        """Cria páginas ainda não implementadas."""
-
-        page = QWidget()
-        page_layout = QVBoxLayout(page)
-
-        title = QLabel(page_name)
-        title.setObjectName("pageTitle")
-
-        description = QLabel(
-            "Esta funcionalidade será integrada ao pipeline."
-        )
-        description.setObjectName("pageDescription")
-
-        page_layout.addWidget(title)
-        page_layout.addWidget(description)
-        page_layout.addStretch()
-
-        return page
 
 
     def open_model_for_optimization(self, model_path):
