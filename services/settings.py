@@ -22,7 +22,8 @@ DEFAULTS = {
                 "host": "127.0.0.1", "port": 8080, "profile": 5},
     "blender": {"executable": None, "installation_dir": "C:/Program Files/Blender Foundation"},
     "mia": {"distribution": "Ubuntu-24.04", "environment": "assetfactory-mia",
-            "host": "127.0.0.1", "port": 7860, "timeout_seconds": 1200},
+            "host": "127.0.0.1", "port": 7860, "timeout_seconds": 1200,
+            "python": None, "app_dir": None, "hf_home": None},
     "image": {"width": 768, "height": 1024, "steps": 25, "cfg": 6.0,
               "sampler": "dpmpp_2m", "scheduler": "karras", "seed": -1, "batch_size": 1,
               "negative_prompt": "low quality, blurry, deformed, bad anatomy, extra limbs, cropped, watermark, text, signature, duplicate body parts"},
@@ -39,6 +40,9 @@ DEFAULTS = {
     "gpu": {"nvidia_smi": None, "poll_interval_ms": 5000, "warning_percent": 90, "minimum_free_mib": 1024},
 }
 ENV_KEYS = {
+    "ASSETFACTORY_MIA_PYTHON": ("mia", "python"),
+    "ASSETFACTORY_MIA_APP": ("mia", "app_dir"),
+    "ASSETFACTORY_MIA_HF_HOME": ("mia", "hf_home"),
     "ASSETFACTORY_APP_PYTHON": ("application", "python"),
     "ASSETFACTORY_COMFY_ROOT": ("comfyui", "root"),
     "ASSETFACTORY_COMFY_APP": ("comfyui", "app_dir"),
@@ -279,6 +283,9 @@ def find_blender(settings=None):
         if not candidate.is_file():
             raise FileNotFoundError(f"Blender configurado não encontrado: {candidate}")
         return candidate
+    portable = settings.root / "tools/Blender/blender-5.3.0-windows-x64/blender.exe"
+    if portable.is_file():
+        return portable.resolve()
     directory = settings.path(settings.data["blender"]["installation_dir"])
     def version(path):
         numbers = re.findall(r"\d+", path.parent.name)

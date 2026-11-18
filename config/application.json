@@ -15,7 +15,10 @@
     "environment": "assetfactory-mia",
     "host": "127.0.0.1",
     "port": 7860,
-    "timeout_seconds": 1200
+    "timeout_seconds": 1200,
+    "python": null,
+    "app_dir": null,
+    "hf_home": null
   },
   "application": {
     "python": null

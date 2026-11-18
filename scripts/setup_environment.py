@@ -1,5 +1,6 @@
 """Reproduce the Windows/Python 3.10 app environment without touching AI tools."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -52,14 +53,24 @@ print("Versões e importações verificadas; nenhum modelo carregado.")
     run([str(python), "-B", "-m", "pip", "check"], root)
 
 
-def prepare(root, target, check=False, wheelhouse=None):
+def prepare(root, target, check=False, wheelhouse=None, resume=False):
     validate_platform()
     root, target = Path(root).resolve(), Path(target).resolve()
     pins = locked_versions(root / LOCK_NAME)
     python = target / "Scripts/python.exe"
+    marker = target / ".assetfactory-managed"
+    lock_hash = hashlib.sha256((root / LOCK_NAME).read_bytes()).hexdigest()
     if check:
         if not python.is_file():
             raise FileNotFoundError(f"Ambiente não encontrado: {target}")
+        check_environment(python, root, pins)
+        return
+    if target.exists() and resume:
+        if not marker.is_file() or marker.read_text().strip() != lock_hash:
+            raise ValueError("Ambiente sem identificação do setup ou lock diferente; preservado.")
+        command = [str(python), "-B", "-m", "pip", "install", "--disable-pip-version-check",
+                   "--only-binary=:all:", "--require-hashes", "-r", str(root / LOCK_NAME)]
+        run(command, root)
         check_environment(python, root, pins)
         return
     if target.exists():
@@ -72,6 +83,8 @@ def prepare(root, target, check=False, wheelhouse=None):
     if wheelhouse is not None and not Path(wheelhouse).is_dir():
         raise FileNotFoundError("Diretório de wheels não encontrado")
     venv.EnvBuilder(with_pip=True).create(str(target))
+    if python.is_file():
+        marker.write_text(lock_hash, encoding="utf-8")
     command = [str(python), "-B", "-m", "pip", "install", "--disable-pip-version-check",
                "--only-binary=:all:", "--require-hashes", "-r", str(root / LOCK_NAME)]
     if wheelhouse is not None:
@@ -79,20 +92,21 @@ def prepare(root, target, check=False, wheelhouse=None):
     run(command, root)
     check_environment(python, root, pins)
     print(f"Ambiente pronto: {target}")
-    print("ComfyUI, Hunyuan3D, Blender e pesos permanecem instalações externas. Consulte o README.")
+    print("Ambiente da interface concluído. Para preparar também as ferramentas e modelos, execute .\\setup.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--venv", default=".venv", help="Novo diretório do ambiente, relativo à raiz ou absoluto")
     parser.add_argument("--check", action="store_true", help="Conferir um ambiente existente sem instalar ou atualizar pacotes")
+    parser.add_argument("--resume", action="store_true", help="Retomar somente um ambiente criado por este setup e com o mesmo lock")
     parser.add_argument("--wheelhouse", help="Instalar sem rede a partir de wheels previamente baixadas")
     args = parser.parse_args()
     target = Path(args.venv)
     if not target.is_absolute():
         target = ROOT / target
     try:
-        prepare(ROOT, target, args.check, args.wheelhouse)
+        prepare(ROOT, target, args.check, args.wheelhouse, args.resume)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         print(f"Preparação interrompida: {error}", file=sys.stderr)
         return 1

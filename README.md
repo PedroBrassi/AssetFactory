@@ -1,5 +1,17 @@
 # Ascensão Asset Factory
 
+## Instalar a partir de um clone
+
+```powershell
+git clone git@github.com:PedroBrassi/AssetFactory.git
+cd AssetFactory
+.\setup
+```
+
+O setup completo prepara a interface e seus agentes, Blender, ComfyUI/SDXL/FLUX, Hunyuan3D e MIA no WSL. Reserve **150 GiB livres**; há cerca de 54 GiB de pesos, além dos ambientes e programas. É necessário Windows x64 com NVIDIA; este perfil cobre RTX 20/30/40 e arquiteturas Turing até Hopper. A instalação pode solicitar UAC/reinício e acesso aos modelos FLUX/Mixamo no Hugging Face. Esses aceites não podem ser feitos automaticamente em seu nome.
+
+Use `.\setup -Plan` para ver o plano sem instalar, `.\setup -Check` para verificar e `.\start` para abrir a interface. [Guia completo, retomada e limites de reprodução](docs/setup.md).
+
 Aplicação local para produzir assets 3D para Godot 4 a partir de imagens, com revisão humana entre as etapas. A interface principal usa PySide6; ComfyUI, Hunyuan3D e Blender executam o processamento externo.
 
 O fluxo principal vai da geração da imagem à exportação de um GLB estático validado no Blender. A página experimental **Animação · MIA / Rigify** permite gerar rig e pesos automaticamente com o MIA local ou ajustar pontos manualmente com Rigify. Os resultados são versionados separadamente. Veja [rig automático com MIA](docs/animation-mia.md). A importação final no Godot precisa ser conferida manualmente.
@@ -73,7 +85,6 @@ Esta é a primeira entrega do fluxo de entrada por imagem. A interpretação vis
 | `services/dependency_diagnostics.py`, `ui/workers/diagnostics_worker.py` | Verificações de dependências somente de leitura, executadas em segundo plano pela página Diagnóstico. |
 | `scripts/blender_optimize_mesh.py`, `blender_validate_asset.py` | Decimação e validação executadas no Python do Blender. Os workers localizam e chamam o executável. |
 | `services/asset_export.py` | Organiza cópias de imagens em `export/`; o pacote Godot versionado é produzido separadamente por `GodotExportWorker`. |
-| `agents/image_validation_agent.py`, `image_enhancement_agent.py` | Análise e melhoria de imagens disponíveis para os scripts auxiliares. |
 
 O estado persistente contém as etapas `image`, `perspectives`, `preparation`, `reconstruction`, `optimization` e `export`, com caminhos e estados como `pending`, `running`, `awaiting_approval`, `completed`, `rejected` e `failed`. A UI permite selecionar ativos registrados e recuperar resultados existentes; mantenha também os arquivos apontados pelos relatórios.
 
@@ -81,7 +92,7 @@ O estado persistente contém as etapas `image`, `perspectives`, `preparation`, `
 
 O ambiente local inspecionado é Windows com Python **3.10.11** em `.venv/`. O código usa sintaxe de Python 3.10. Os controles de processos, os caminhos dos inicializadores e parte dos testes são específicos de Windows; outros sistemas ainda exigem adaptação.
 
-O ambiente da aplicação é reproduzido por `scripts/setup_environment.py`, com versões e hashes SHA-256 em `requirements-windows-py310.lock`. O lock foi instalado e testado em um ambiente novo de Windows x64 / CPython 3.10. A tabela abaixo resume as dependências diretas e as ferramentas externas.
+O setup completo usa `scripts/setup_environment.py` para reproduzir o ambiente da interface com versões e hashes SHA-256 em `requirements-windows-py310.lock`, e depois prepara as ferramentas externas conforme `config/setup-manifest.json`. O lock da interface foi instalado e testado em um ambiente novo de Windows x64 / CPython 3.10. A tabela abaixo resume as dependências diretas e as ferramentas externas.
 
 | Componente | Uso |
 | --- | --- |
@@ -175,7 +186,7 @@ tools/
 - A prévia constrói seu workflow em `ImageAgent.generate()`: checkpoint `juggernautXL_v8Rundiffusion.safetensors`, resolução 768 × 1024, 25 passos, CFG 6, sampler `dpmpp_2m`, scheduler `karras`. Esses são os padrões centrais e podem ser alterados na configuração. O checkpoint deve estar disponível no ComfyUI, normalmente em `models/checkpoints/`. `workflows/preview_api.json` existe, mas não é carregado por esse método.
 - As perspectivas da UI usam `workflows/turnaround_edit_api.json`. Esse arquivo referencia `flux3-image-klein-int8-convrot.safetensors`, `qwen3vl_4b_int8_convrot.safetensors`, `flux2-vae.safetensors` e `qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors` (ramo de upsampler desativado no JSON atual). Disponibilize os pesos nos diretórios reconhecidos pelos respectivos loaders do ComfyUI: difusão, text encoder e VAE.
 - O workflow exige os tipos de nós presentes no JSON, incluindo `ReferenceMultiLatent`, `Flux3LayoutPrompt`, `ResolutionSelector` e `TextGenerate`. A compatibilidade depende da instalação externa; o instalador da aplicação não instala esses nós; use o inventário de referência e confira a compatibilidade da ferramenta. Confira se o ComfyUI consegue carregar o workflow antes de gerar vistas.
-- `ImageAgent.generate_multiview()` é uma rota adicional com IP-Adapter SDXL, distinta das perspectivas FLUX.3 da UI. Ela referencia `ip-adapter-plus_sdxl_vit-h.safetensors` e `CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors`; há scripts auxiliares de instalação em `scripts/`, mas eles não preparam todo o fluxo principal.
+- `ImageAgent.generate_multiview()` é uma rota adicional com IP-Adapter SDXL, distinta das perspectivas FLUX.3 da UI. Ela referencia `ip-adapter-plus_sdxl_vit-h.safetensors` e `CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors`; esses modelos e os nós correspondentes devem estar disponíveis na instalação externa.
 
 Hosts e portas são compartilhados entre clientes, inicializadores e controles. A referência continua sendo copiada para `comfyui.app_dir/input/`; um servidor remoto exige que essa pasta seja acessível à aplicação. Configurar um host remoto não instala nem inicia uma ferramenta naquela máquina. Os modelos do workflow FLUX são substituídos em memória pelos nomes de `models`, sem modificar o JSON original.
 
@@ -185,7 +196,7 @@ Hosts e portas são compartilhados entre clientes, inicializadores e controles. 
 
 O cliente espera a API `/generation_all` com os argumentos multiview e uma resposta de cinco elementos. Não basta ter qualquer servidor Gradio na porta 8080: a distribuição precisa ser compatível com esse contrato. O controle da UI consulta `/gradio_api/info` e impede iniciar o Hunyuan enquanto detecta ComfyUI ativo.
 
-Os pesos do Hunyuan e as extensões de texturização/rasterização pertencem à instalação externa. `scripts/compilar_rasterizer.ps1` é um auxiliar específico do ambiente: fixa Visual Studio 2022 Build Tools, CUDA Toolkit 12.4 e arquitetura CUDA `8.6`. Esses valores precisam ser conferidos antes de reutilizar o script em outra máquina; não é uma instalação genérica.
+Os pesos do Hunyuan e as extensões de texturização/rasterização pertencem à instalação externa.
 
 ### Blender e arquivos locais
 
@@ -262,13 +273,7 @@ A suíte automatizada existente usa `unittest`, Qt em modo offscreen e processos
 
 `tests/test_ui_lifecycle.py` cobre temporizador da reconstrução, bloqueios durante processamento, reinício/encerramento de processos pertencentes à UI, preservação de servidores externos e fechamento da janela. Ela não valida qualidade de imagem, reconstrução, Blender ou importação no Godot.
 
-Os arquivos `scripts/test_*.py` e `scripts/testar_*.py` são utilitários manuais, não uma suíte isolada: alguns exigem serviços ativos, imagens locais e nomes/caminhos específicos, e podem gerar resultados. Por exemplo, a análise de uma imagem existente pode ser executada assim (o caminho é ilustrativo; substitua por um arquivo real):
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.test_image_validation "C:\caminho\imagem.png" nome_do_ativo
-```
-
-Esse comando grava um relatório de análise. Para diagnóstico do ambiente, o menu `main.py` tem a opção **Diagnosticar ambiente**, com verificações de Blender e ComfyUI; o diagnóstico multiview do Hunyuan ainda está pendente nesse menu.
+Para conferir o ambiente sem gerar arquivos, use **Diagnóstico** na interface ou **Diagnosticar ambiente** no menu `main.py`. Os testes Blender do Rigify estão em `tests/blender/` e devem usar modelos de teste próprios.
 
 ### Página Diagnóstico
 
@@ -299,7 +304,7 @@ agents/       Clientes de geração e análise de imagem/malha
 config/       Configuração central e referência dos ambientes externos
 services/     Sessões, preparação, cópias de imagens e estado do pipeline
 ui/           Janela principal, páginas, widgets, viewer web e workers
-scripts/      Inicializadores, utilitários de imagem e scripts Blender
+scripts/      Inicializadores, instalação, lançador desktop e backends Blender/MIA
 tests/        Regressões da UI, GPU, configuração e preparação do ambiente
 workflows/    Workflows ComfyUI em formato API
 main.py       Menu de terminal
@@ -321,15 +326,19 @@ logs/         Logs locais
 
 - O instalador reproduz o ambiente Python da aplicação em Windows x64 / Python 3.10. Instalações externas de IA, seus modelos, extensões compiladas e modificações locais ainda precisam ser fornecidos separadamente.
 - As integrações dependem dos workflows, modelos, nós e contrato de API da instalação externa.
-- A otimização integrada aplica decimação e confere contagens de UVs/materiais; ela não executa automaticamente todos os scripts de reparo/auditoria disponíveis em `scripts/`.
-- O otimizador recusa malhas com armature ou shape keys. Rigging, animação e validação funcional no Godot permanecem fora do fluxo implementado.
+- A otimização integrada aplica decimação e confere contagens de UVs/materiais; reparos de topologia adicionais precisam de revisão no Blender.
+- O otimizador recusa malhas com armature ou shape keys. Gere o rig depois da otimização, na página Animação. A validação funcional final no Godot continua manual.
 - Aprovação visual continua necessária: uma validação técnica bem-sucedida não garante a qualidade artística ou a adequação do asset ao jogo.
 
 
 ## Animação gratuita com pontos salvos
 
-Abra **Animação · Rigify** (**Ctrl+0**) para preparar um guia humanoide no Blender. Ajuste as pontas dos ossos, confirme os pontos e gere um rig e uma prévia em GLB. O fluxo usa Blender/Rigify local, sem AccuRIG ou serviço pago; os pontos e resultados são versionados por modelo. É experimental: a prévia não garante caminhada correta, contato dos pés ou colisão da roupa. Veja o [guia de uso, persistência e limites](docs/animation-rigify.md).
+Abra **Animação · MIA / Rigify** (**Ctrl+0**) para preparar um guia humanoide no Blender. Ajuste as pontas dos ossos, confirme os pontos e gere um rig e uma prévia em GLB. O fluxo usa Blender/Rigify local, sem AccuRIG ou serviço pago; os pontos e resultados são versionados por modelo. É experimental: a prévia não garante caminhada correta, contato dos pés ou colisão da roupa. Veja o [guia de uso, persistência e limites](docs/animation-rigify.md).
 
 ## Armazenamento local
 
 O aplicativo mantém seus ativos e resultados em `output/`. Não há cópia automática para Google Drive ou pastas externas. Cópias já produzidas anteriormente permanecem preservadas. Os arquivos originais de referência também são mantidos pelo fluxo de importação.
+
+## Projeto sem dados de exemplo
+
+`input/`, `output/`, `export/` e `logs/` podem começar vazios. Importe uma referência ou gere uma imagem para criar um ativo. A limpeza removeu experimentos específicos de personagens, utilitários sem ligação com o fluxo atual e relatórios locais antigos. Modelos de IA, `.venv/`, ferramentas externas, configurações e testes dos fluxos atuais foram preservados. Os arquivos de produção são recriados conforme o uso.

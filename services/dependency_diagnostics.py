@@ -192,6 +192,8 @@ class DependencyDiagnostics:
         cache = (settings.hunyuan_cache if settings else self.hunyuan / "HuggingFaceHub") / "models--tencent--Hunyuan3D-2mv/snapshots"
         weights = [p for pattern in ("*/hunyuan3d-dit-v2-mv/*.safetensors", "*/hunyuan3d-dit-v2-mv/*.ckpt")
                    for p in cache.glob(pattern) if p.is_file() and p.stat().st_size > 0]
+        local = settings.hunyuan_cache / "tencent/Hunyuan3D-2mv/hunyuan3d-dit-v2-mv"
+        weights.extend(p for p in local.glob("*.safetensors") if p.is_file() and p.stat().st_size > 0)
         yield CheckResult("Hunyuan3D-2mv — pesos locais", "ok" if weights else "warning",
                           "Checkpoint presente; integridade e texturização não verificadas." if weights
                           else f"Checkpoint multiview não localizado em {cache}. Nenhum download realizado.")

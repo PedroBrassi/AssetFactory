@@ -21,7 +21,7 @@ def bridge_command(settings, mode, request):
         raise ValueError("Operação MIA inválida.")
     cfg = settings.data["mia"]
     # WSL resolves '~' for --cd; execute Python directly, without a shell.
-    python = "./miniforge3/envs/" + cfg["environment"] + "/bin/python"
+    python = cfg["python"] or "./miniforge3/envs/" + cfg["environment"] + "/bin/python"
     return ["wsl.exe", "-d", cfg["distribution"], "--cd", "~", "--exec", python,
             wsl_path(ROOT / "scripts/mia_bridge.py"), mode, wsl_path(request)]
 
