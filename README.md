@@ -1,4 +1,4 @@
-# Ascensão Asset Factory
+# Asset Factory
 
 ## Instalar a partir de um clone
 
